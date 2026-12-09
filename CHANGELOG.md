@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Built-in yeast reference: 60 popular strains for wine, cider and mead with the manufacturer's temperature ranges and alcohol tolerance. Built-in entries are read-only; your own strains stay editable and are never merged with built-in ones. The list lives in a data file that can be extended by a pull request — an automated check validates every record (see CONTRIBUTING.md). On app update, added or corrected built-in entries are applied by id.
+- Beverage type for batches and strains — one shared list: white wine, red wine, cider, mead, berry/fruit, other. Every batch must have a type; existing batches open as red wine and the type can be changed in the card. Yeast strain selection is a searchable list with matching-type strains first; any strain can be chosen regardless of type.
+- Batch targets: desired ABV (any type) and sweetness profile (wine only: dry, semi-dry, semi-sweet, sweet), with a feasibility check and two progress bars — toward the desired ABV and toward the sweetness profile.
+- Fermentation guidance: warnings when the temperature leaves the strains' comfortable range, when ABV approaches the strain tolerance limit (from 90 %, exceeded from 100 %), when the starting pH or starting gravity is outside the recommended range (with the safe maximum density shown), and when mixed strains have no common temperature range. Warnings are computed on the fly — in the measurement form before saving, in a "Needs attention" block on the batch card, and as a badge in the batch list. For each measurement, only strains added on or before its date are considered.
+- "Add yeast" as a journal action: a yeast entry with strain, dose and date can be added from the batch timeline, and yeast and addition entries can be edited and deleted (previously dead buttons).
+- Batch card editing: title, raw material, volume, beverage type, sweetness profile and desired ABV (starting parameters and the start date are never editable; archived batches are read-only).
+- Help: the residual-sugar formula with its accuracy note, the ABV potential and safe starting density, plus glossary entries for alcohol tolerance and sweetness profile.
+
+### Changed
+
+- **BREAKING**: the free-text "Style" field is removed together with its data; use the beverage type and the sweetness profile instead. The export format version is bumped to 2 (exports no longer contain `style` and carry the new fields).
+- **BREAKING**: residual sugar is estimated by a new formula — `(SG − base) × 2600` with a linear dry base depending on the current ABV. Values in the list and the card change; dry wines now correctly read ≈ 0–10 g/L instead of 36–43 g/L. The dry/semi-dry boundary is within the method error; see the in-app help.
+- **BREAKING**: the degree of fermentation ("Attenuation") is now sugar-based — `(starting sugar − residual sugar) / starting sugar` — and never exceeds 100 %. 100 % means exactly "dry" (0 g/L). Previously the apparent attenuation by density could read above 100 % for a dry drink (for example 111 % for a dry cider): the batch list showed it unclamped while the card capped it.
+- **BREAKING**: on migration, all existing batches and own strains get the type "red wine".
+- The current ABV is a single number everywhere — the batch list now matches the batch card: the Novotný model for refractometer measurements, Hall otherwise.
+
+### Removed
+
+- Design notes `docs/vision.md` and `docs/refractometer.md`. The functional requirements and formulas are captured by the OpenSpec specs and the in-app help, and code comments now point to the specs. Sections of the vision without a spec counterpart — the out-of-scope list, deferred candidates, boundary principles, the architecture checklist and the success criteria — remain in the git history (`git show main:docs/vision.md`).
+
 ## [0.2.0] — 2026-11-27
 
 ### Added

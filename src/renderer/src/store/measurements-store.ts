@@ -40,7 +40,7 @@ export const useMeasurementsStore = create<MeasurementsStoreState>((set, get) =>
   }
 }))
 
-/** Последний замер плотности партии — источник дефолтов формы (спека 6.1.4). */
+/** Последний замер плотности партии — источник дефолтов формы (спека measurements). */
 export function lastDensityMeasurement(
   list: MeasurementDto[] | undefined
 ): MeasurementDto | null {

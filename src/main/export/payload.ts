@@ -9,7 +9,8 @@ import type {
 } from '../db/schema'
 
 export interface ExportPayload {
-  schemaVersion: 1
+  /** Версия 2: у партии тип напитка и цели вместо стиля, у дрожжей — снимок штамма (design D3). */
+  schemaVersion: 2
   exportedAtUtc: string
   appVersion: string
   batch: BatchRow
@@ -38,7 +39,7 @@ export interface ExportSource {
  */
 export function buildExportPayload(source: ExportSource, appVersion: string): ExportPayload {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAtUtc: new Date().toISOString(),
     appVersion,
     batch: source.batch,

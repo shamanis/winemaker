@@ -1,4 +1,4 @@
-import { sqliteTable, text, real } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, real, integer } from 'drizzle-orm/sqlite-core'
 
 /**
  * Ключевое-значение для состояния приложения и представления:
@@ -25,7 +25,7 @@ export const instruments = sqliteTable('instruments', {
   wcf: real('wcf'),
   /** Смещение показаний ареометра, °Bx (ареометры пользователя показывают Brix). */
   calibrationOffsetBx: real('calibration_offset_bx'),
-  /** Калибровочная температура прибора T_кал, °C (vision; по умолчанию 20). */
+  /** Калибровочная температура прибора T_кал, °C (по умолчанию 20). */
   calibrationTempC: real('calibration_temp_c'),
   /** Калибровочная пара «рефрактометр — ареометр» + вычисленный WCF. */
   calibrationPair: text('calibration_pair', { mode: 'json' }),
@@ -37,8 +37,8 @@ export type InstrumentRow = typeof instruments.$inferSelect
 export type NewInstrumentRow = typeof instruments.$inferInsert
 
 /**
- * Пользовательский справочник штаммов дрожжей (без встроенной базы
- * производителя).
+ * Справочник штаммов дрожжей: встроенные записи (только чтение, design D6)
+ * и свои записи пользователя. Тип напитка — единое перечисление (design D1).
  */
 export const yeastStrains = sqliteTable('yeast_strains', {
   id: text('id').primaryKey(),
@@ -48,6 +48,10 @@ export const yeastStrains = sqliteTable('yeast_strains', {
   tempMaxC: real('temp_max_c'),
   alcoholTolerancePct: real('alcohol_tolerance_pct'),
   notes: text('notes'),
+  /** 'wine-white' | 'wine-red' | 'cider' | 'mead' | 'berry-fruit' | 'other' */
+  beverageType: text('beverage_type').notNull(),
+  /** 1 — встроенная запись из файла данных; 0 — своя. */
+  isBuiltin: integer('is_builtin').notNull(),
   createdAtUtc: text('created_at_utc').notNull(),
   updatedAtUtc: text('updated_at_utc').notNull()
 })
@@ -57,15 +61,20 @@ export type NewYeastStrainRow = typeof yeastStrains.$inferInsert
 
 /**
  * Партия: карточка, жизненный цикл статусов, стартовые параметры
- * (сырое показание рядом с вычисленным OG в SG — req 1.5) и итоговые
- * характеристики архивации. JSON-столбцы валидируются zod-схемами
- * на границе IPC (design D1).
+ * (сырое показание рядом с вычисленным OG в SG — req 1.5), тип напитка
+ * и цели (design D3), итоговые характеристики архивации. JSON-столбцы
+ * валидируются zod-схемами на границе IPC (design D1).
  */
 export const batches = sqliteTable('batches', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
   rawMaterial: text('raw_material').notNull(),
-  style: text('style'),
+  /** 'wine-white' | 'wine-red' | 'cider' | 'mead' | 'berry-fruit' | 'other' */
+  beverageType: text('beverage_type').notNull(),
+  /** Желаемая крепость, % об. — необязательно, любой тип (design D11). */
+  targetAbvPct: real('target_abv_pct'),
+  /** 'dry' | 'semi-dry' | 'semi-sweet' | 'sweet' — только для вина. */
+  sweetnessProfile: text('sweetness_profile'),
   volumeLiters: real('volume_liters'),
   startDateUtc: text('start_date_utc').notNull(),
   /** 'fermenting' | 'slow-fermenting' | 'aging' | 'bottling' | 'archived' */
@@ -79,7 +88,11 @@ export const batches = sqliteTable('batches', {
 export type BatchRow = typeof batches.$inferSelect
 export type NewBatchRow = typeof batches.$inferInsert
 
-/** Дрожжи, внесённые в партию. Удаление штамма из справочника не теряет запись. */
+/**
+ * Дрожжи, внесённые в партию. Удаление штамма из справочника не теряет
+ * запись; снимок характеристик штамма (design D7) поддерживает проверки,
+ * когда штамма в справочнике больше нет.
+ */
 export const batchYeast = sqliteTable('batch_yeast', {
   id: text('id').primaryKey(),
   batchId: text('batch_id')
@@ -90,6 +103,11 @@ export const batchYeast = sqliteTable('batch_yeast', {
   }),
   strainName: text('strain_name').notNull(),
   producer: text('producer'),
+  /** Снимок типа напитка, диапазона температуры и спиртоустойчивости (design D7). */
+  strainType: text('strain_type'),
+  tempMinC: real('temp_min_c'),
+  tempMaxC: real('temp_max_c'),
+  alcoholTolerancePct: real('alcohol_tolerance_pct'),
   doseAmount: real('dose_amount'),
   doseUnit: text('dose_unit').notNull(),
   addedAtUtc: text('added_at_utc').notNull(),
@@ -150,7 +168,7 @@ export const measurements = sqliteTable('measurements', {
   unit: text('unit').notNull(),
   /** Температура сусла в момент замера, °C. */
   tempC: real('temp_c'),
-  /** Каноническое значение для всех расчётов (спека 2.10). */
+  /** Каноническое значение для всех расчётов (спека measurement-correction). */
   correctedSg: real('corrected_sg'),
   correctedBrix: real('corrected_brix'),
   /** Полный след пересчёта: шаги [{type, input, output, note}] + warnings. */
@@ -164,7 +182,7 @@ export const measurements = sqliteTable('measurements', {
 export type MeasurementRow = typeof measurements.$inferSelect
 export type NewMeasurementRow = typeof measurements.$inferInsert
 
-/** Аудит правок замера: снапшот до правки/удаления (спека 6.1.6). */
+/** Аудит правок замера: снапшот до правки/удаления (спека measurements). */
 export const measurementRevisions = sqliteTable('measurement_revisions', {
   id: text('id').primaryKey(),
   batchId: text('batch_id')

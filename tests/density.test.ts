@@ -6,7 +6,7 @@ import {
   type GravityInstrument
 } from '../src/shared/calculations/density'
 
-describe('brixToSg (формула из vision)', () => {
+describe('brixToSg (спека fermentation-calculations)', () => {
   it('0 °Bx — вода, SG ровно 1.000', () => {
     expect(brixToSg(0)).toBe(1)
   })

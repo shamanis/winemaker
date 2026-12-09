@@ -9,8 +9,8 @@ import {
 } from '../src/shared/calculations/correction'
 import { brixToSg } from '../src/shared/calculations/density'
 
-describe('темп-коррекция ареометра (формула из vision, S=1.050)', () => {
-  it('якоря таблицы vision: 15/20/25/30 °C', () => {
+describe('темп-коррекция ареометра (спека measurement-correction, S=1.050)', () => {
+  it('якоря темп-коррекции: 15/20/25/30 °C', () => {
     expect(correctHydrometerTemp(1.05, 20)).toBeCloseTo(1.05, 10)
     expect(correctHydrometerTemp(1.05, 25)).toBeCloseTo(1.0519425, 8)
     expect(correctHydrometerTemp(1.05, 30)).toBeCloseTo(1.053885, 8)
@@ -43,7 +43,7 @@ describe('инверсия SG → Brix', () => {
   })
 })
 
-describe('Террилл (кубическая формула из vision)', () => {
+describe('Террилл (кубическая формула)', () => {
   it('контрольный пример Bi=22, Bf=10 ≈ 1.0109 SG', () => {
     const expected =
       1 -

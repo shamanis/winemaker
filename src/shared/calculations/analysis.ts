@@ -1,9 +1,10 @@
 import { invertBrixToSg } from './correction'
+import { novotny } from './novotny'
 import type { TranslateFn } from '../i18n/create-i18n'
 
 /**
- * Аналитика брожения (vision «Специфика предметной области», формула Hall).
- * Все расчёты — только по скорректированным значениям в SG (спека 2.10/4.5).
+ * Аналитика брожения (спека fermentation-calculations, формула Hall).
+ * Все расчёты — только по скорректированным значениям в SG.
  * Сообщения нестандартных исходов — машинные reason-коды (design D8);
  * текст подставляет каталог переводов на стороне показа.
  */
@@ -13,20 +14,96 @@ export function hallAbv(ogSg: number, fgSg: number): number {
   return ((76.08 * (ogSg - fgSg)) / (1.775 - ogSg)) * (fgSg / 0.794)
 }
 
-/** Видимая степень сбраживания, % (может превышать 100 при FG < 1.000). */
-export function apparentAttenuation(ogSg: number, fgSg: number): number {
-  return ((ogSg - fgSg) / (ogSg - 1)) * 100
+/**
+ * База полностью выбродившего вина при текущей крепости (design D9):
+ * 0,996 при крепости до 11 % об., выше — минус 0,001 на каждый 1 % об.
+ */
+export function dryBase(abvPct: number): number {
+  return abvPct <= 11 ? 0.996 : 0.996 - 0.001 * (abvPct - 11)
 }
 
 /**
- * Остаточный сахар, г/л: экстракт по Баллингу
- * RE = 0.1808·OE + 0.8192·AE (°P), затем 1 °P ≈ 1 г/100 г → RE × FG × 10.
+ * Оценка остаточного сахара, г/л (design D9): (SG − база) × 2600, где
+ * SG — текущая скорректированная плотность, крепость — текущая.
+ * Результат ниже нуля считается нулём. Надёжна от полусладкого и слаще;
+ * граница «сухое/полусухое» — в пределах погрешности метода
+ * (оговорка в спеке fermentation-calculations и во встроенной справке).
  */
-export function residualSugar(ogSg: number, fgSg: number): number {
-  const oe = invertBrixToSg(ogSg)
-  const ae = invertBrixToSg(fgSg)
-  const re = 0.1808 * oe + 0.8192 * ae
-  return re * fgSg * 10
+export function residualSugar(sg: number, abvPct: number): number {
+  return Math.max(0, (sg - dryBase(abvPct)) * 2600)
+}
+
+/** Категория сладости по оценке сахара, г/л (границы 4/18/45 — ГОСТ). */
+export type SweetnessCategory = 'dry' | 'semi-dry' | 'semi-sweet' | 'sweet'
+
+export function sweetnessCategory(sugarGPerL: number): SweetnessCategory {
+  return sugarGPerL <= 4
+    ? 'dry'
+    : sugarGPerL <= 18
+      ? 'semi-dry'
+      : sugarGPerL <= 45
+        ? 'semi-sweet'
+        : 'sweet'
+}
+
+/**
+ * Степень сбраживания, % (design D19): (стартовый сахар − остаточный) /
+ * стартовый сахар, обе оценки — по оценке сахара выше, стартовый сахар —
+ * по OG при крепости 0. 100 % — ровно при сахаре 0 («сухое»), выше 100 %
+ * не бывает: у сухого напитка плотность ниже воды из-за спирта, поэтому
+ * видимая степень по плотности уходила бы за 100 %.
+ * null — стартового сахара нет (OG не выше базы 0,996).
+ */
+export function fermentationDegree(
+  ogSg: number,
+  sg: number,
+  abvPct: number
+): number | null {
+  const startSugar = residualSugar(ogSg, 0)
+  if (startSugar <= 0) return null
+  const sugar = residualSugar(sg, abvPct)
+  return Math.min(100, Math.max(0, ((startSugar - sugar) / startSugar) * 100))
+}
+
+/* ── Текущая крепость и потенциал (design D8) ── */
+
+/** Последний замер плотности партии, приведённый к нужде расчёта. */
+export interface LastDensity {
+  /** Сырое показание прибора (для модели Новотного на пути рефрактометра). */
+  readonly rawValue: number
+  /** Канонический скорректированный SG (для Hall на пути ареометра). */
+  readonly correctedSg: number
+  /** WCF прибора замера; null — как 1. */
+  readonly wcf: number | null
+  /** Замер сделан рефрактометром. */
+  readonly isRefractometer: boolean
+}
+
+/**
+ * Текущая крепость — одно число во всём приложении (design D8):
+ * последний замер рефрактометром — модель Новотного, иначе Hall по паре
+ * OG–FG; без замера плотности или без OG — null. Для проверок границ
+ * вызывающие подставляют 0 (проверки.evaluate делает это сама).
+ */
+export function currentAbv(
+  ogSg: number | null,
+  correctedBrix: number | null,
+  lastDensity: LastDensity | null
+): number | null {
+  if (ogSg == null || lastDensity == null) return null
+  if (lastDensity.isRefractometer) {
+    const b0 = correctedBrix ?? invertBrixToSg(ogSg)
+    return novotny(lastDensity.rawValue * (lastDensity.wcf ?? 1), b0).abvPct
+  }
+  return hallAbv(ogSg, lastDensity.correctedSg)
+}
+
+/**
+ * Потенциал крепости сусла, % об.: Hall для полностью сброженного сусла
+ * (FG 0,999 SG) — конвенция подсказок и безопасной плотности (design D8).
+ */
+export function potentialAbv(ogSg: number): number {
+  return hallAbv(ogSg, 0.999)
 }
 
 /** Целевая плотность прогноза («сухое») — константа этапа (design D1). */
@@ -71,7 +148,7 @@ function eta(last: ForecastPoint, slope: number, targetSg: number): string {
 }
 
 /**
- * Прогноз завершения активного брожения — диапазоном (спека 6.3.6).
+ * Прогноз завершения активного брожения — диапазоном (спека fermentation-calculations).
  * Два наклона линейной регрессии (всё окно и последние три точки) дают
  * два ETA достижения целевой плотности; диапазон = [min, max + сутки].
  */
@@ -101,9 +178,9 @@ export function forecastCompletion(
   return { kind: 'range', fromUtc: from, toUtc: to, targetSg }
 }
 
-/* ── Форматтеры (спеки 6.3.1, 6.3.2; локализация единиц — design D8) ── */
+/* ── Форматтеры (спека fermentation-calculations; локализация единиц — design D8) ── */
 
-/** Крепость — всегда с единицей (6.3.2), обозначение из каталога: «% об.» / «% ABV». */
+/** Крепость — всегда с единицей, обозначение из каталога: «% об.» / «% ABV». */
 export function formatAbv(abv: number | null | undefined, t: TranslateFn): string {
   if (abv == null || !Number.isFinite(abv)) return '—'
   return t('format.abv', { value: abv })

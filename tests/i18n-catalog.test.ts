@@ -5,12 +5,15 @@ import { resources } from '../src/shared/i18n/locales'
 import {
   additionKindSchema,
   batchStatusSchema,
+  beverageTypeSchema,
   instrumentTypeSchema,
   measurementKindSchema,
   operationKindSchema,
+  sweetnessProfileSchema,
   yeastInputSchema
 } from '../src/shared/ipc/contracts'
 import { GLOSSARY_ORDER, FORMULA_IDS } from '../src/renderer/src/help/glossary'
+import { GUIDANCE_WARNING_CODES } from '../src/shared/calculations/guidance'
 import { TRACE_CODES } from '../src/shared/calculations/pipeline'
 
 /**
@@ -180,6 +183,15 @@ describe('i18n-каталог: динамические семейства кл�
   it('виды добавок и единицы дозы', () => {
     expect(family('batches.additionKind', additionKindSchema.options)).toEqual([])
     expect(family('batches.doseUnit', yeastInputSchema.shape.doseUnit.options)).toEqual([])
+  })
+
+  it('типы напитка и профили сладости', () => {
+    expect(family('beverageType', beverageTypeSchema.options)).toEqual([])
+    expect(family('sweetness', sweetnessProfileSchema.options)).toEqual([])
+  })
+
+  it('коды предупреждений гайденса', () => {
+    expect(family('guidance', GUIDANCE_WARNING_CODES)).toEqual([])
   })
 
   it('глоссарий: подпись и определение каждого термина', () => {

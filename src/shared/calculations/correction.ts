@@ -1,29 +1,29 @@
 import { brixToSg } from './density'
 
 /**
- * Формулы приборной коррекции (vision «Специфика предметной области»,
- * раздел «Корректировка показаний ареометра АС-3»).
+ * Формулы приборной коррекции (спека measurement-correction;
+ * тексты формул — в Справке).
  * Все функции чистые — тестируются без Electron.
  */
 
 /* ── Температурная коррекция ареометра ── */
 
-/** Рабочая зона аппроксимации линейной формулы (vision): 15–30 °C. */
+/** Рабочая зона аппроксимации линейной формулы (спека measurement-correction): 15–30 °C. */
 export const TEMP_OK_MIN_C = 15
 export const TEMP_OK_MAX_C = 30
-/** Границы предупреждения (vision): <10 или >35 °C — вне аппроксимации. */
+/** Границы предупреждения (спека measurement-correction): <10 или >35 °C — вне аппроксимации. */
 export const TEMP_WARN_MIN_C = 10
 export const TEMP_WARN_MAX_C = 35
-/** Домен Террилла (docs/refractometer.md): R должен опуститься до 0.6 от OG. */
+/** Домен Террилла (спека measurement-correction): R должен опуститься до 0.6 от OG. */
 export const TERRILL_DOMAIN_RATIO = 0.6
 
-/** Коэффициент линейной темп-коррекции (vision, k = 3.7e-4) — на SG. */
+/** Коэффициент линейной темп-коррекции (k = 3.7e-4) — на SG. */
 export const HYDROMETER_TEMP_K = 3.7e-4
 const TEMP_K = HYDROMETER_TEMP_K
 
 /**
  * Корректировка показаний ареометра по температуре сусла
- * (формула из vision): SG_corr = S × (1 + k × (T − T_кал)).
+ * Формула: SG_corr = S × (1 + k × (T − T_кал)).
  * `calibrationTempC` — T_кал конкретного прибора (по умолчанию 20 °C).
  */
 export function correctHydrometerTemp(
@@ -34,7 +34,7 @@ export function correctHydrometerTemp(
   return rawSg * (1 + TEMP_K * (tempC - calibrationTempC))
 }
 
-/** Поправка выходит за аппроксимацию — нужен предупреждение (vision). */
+/** Поправка выходит за аппроксимацию — нужно предупреждение. */
 export function isTempOutOfApproximation(tempC: number): boolean {
   return tempC < TEMP_WARN_MIN_C || tempC > TEMP_WARN_MAX_C
 }
@@ -47,7 +47,7 @@ export { invertBrixToSg } from './density'
 /* ── Коррекция рефрактометра после начала брожения ── */
 
 /**
- * Точная коррекция — кубическая формула Шона Террилла (vision, дословно):
+ * Точная коррекция — кубическая формула Шона Террилла:
  * FG = 1 − 0.0044993·Bi + 0.011774·Bf + 0.00027581·Bi² − 0.0012717·Bf²
  *      − 0.00000728·Bi³ + 0.000063293·Bf³
  */

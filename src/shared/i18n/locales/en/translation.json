@@ -50,7 +50,8 @@
       "abv": "ABV",
       "attenuation": "Attenuation",
       "residualSugar": "Residual sugar",
-      "actions": "Actions"
+      "actions": "Actions",
+      "beverageType": "Type"
     },
     "quickMeasure": "Quick density measurement",
     "quickMeasureBtn": "+Measure",
@@ -62,13 +63,11 @@
       "card": "Card",
       "ph": {
         "title": "Isabella 2026",
-        "rawMaterial": "Isabella grapes",
-        "style": "off-dry red"
+        "rawMaterial": "Isabella grapes"
       },
       "field": {
         "title": "Batch name",
         "rawMaterial": "Raw material (variety)",
-        "style": "Planned style",
         "volume": "Must volume, L",
         "startDate": "Start date",
         "reading": "Reading",
@@ -98,7 +97,6 @@
     "card": {
       "card": "Card",
       "rawMaterial": "Raw material",
-      "style": "Style",
       "volume": "Volume",
       "start": "Start",
       "daysFromStart": "Days since start",
@@ -114,7 +112,10 @@
       "add": "Add…",
       "edit": "Edit…",
       "yeastDialogTitle": "Batch yeast",
-      "additionsDialogTitle": "Starting additions"
+      "additionsDialogTitle": "Starting additions",
+      "editTitle": "Edit batch card",
+      "profile": "Sweetness profile",
+      "targetAbv": "Desired ABV"
     },
     "final": {
       "title": "Final characteristics",
@@ -142,9 +143,36 @@
       "residualSugar": "Residual sugar",
       "forecast": "Completion forecast",
       "note": "Calculated from corrected values",
-      "abvNovotny": "ABV from the Novotný model",
       "formulas": "formulas: Hall, Balling",
       "more": "more in Help"
+    },
+    "beverageType": "Beverage type",
+    "profile": "Sweetness profile (wine)",
+    "targetAbv": "Desired ABV, % ABV",
+    "hints": {
+      "og": "Typical starting gravity: {{range}}",
+      "ph": "Typical pH: {{range}}",
+      "safeMax": "Safe maximum for {{strain}}: {{value}} °Bx",
+      "tempRange": "{{strain}} comfort range: {{min}}–{{max}} °C",
+      "noRanges": "No typical ranges for this type"
+    },
+    "attention": "Needs attention",
+    "scales": {
+      "abv": "Progress toward {{target, fixed1}}% ABV",
+      "sugar": "Progress toward “{{profile}}”"
+    },
+    "badge": {
+      "warnings": "Has warnings"
+    },
+    "dayCounter": "day {{count}}",
+    "menu": {
+      "aria": "More actions"
+    },
+    "notMeasured": "not measured",
+    "overview": {
+      "party": "Batch",
+      "measurements": "Latest measurements",
+      "stages": "Stages"
     }
   },
   "journal": {
@@ -181,6 +209,16 @@
       "fining": "Fining",
       "bottling": "Bottling",
       "other": "Other operation"
+    },
+    "action": {
+      "addYeast": "Add yeast"
+    },
+    "yeast": {
+      "title": "Yeast addition",
+      "editTitle": "Edit yeast entry",
+      "additionEditTitle": "Edit addition entry",
+      "deleteTitle": "Delete the entry?",
+      "deleteConfirm": "The entry will disappear from the timeline and the batch composition. This cannot be undone."
     }
   },
   "catalogs": {
@@ -217,7 +255,8 @@
       "tempMin": "Optimal temperature, °C (from)",
       "tempMax": "Optimal temperature, °C (to)",
       "tolerance": "Alcohol tolerance, % ABV",
-      "notes": "Notes"
+      "notes": "Notes",
+      "beverageType": "Beverage type"
     },
     "list": {
       "wcf": "WCF {{value}}",
@@ -242,7 +281,15 @@
     },
     "strain": {
       "tempOrderError": "The minimum temperature cannot exceed the maximum"
-    }
+    },
+    "group": {
+      "mine": "Mine",
+      "builtin": "Built-in"
+    },
+    "filter": {
+      "all": "All types"
+    },
+    "readonly": "Built-in strain — view only"
   },
   "measurements": {
     "title": "Measurement",
@@ -330,7 +377,11 @@
     "batchArchived": "The batch is already archived",
     "strainNotFound": "Yeast strain not found in the catalog: {{strainId}}",
     "instrumentNotFound": "Instrument not found",
-    "calibrationPairRefractometer": "The calibration pair applies only to a refractometer"
+    "calibrationPairRefractometer": "The calibration pair applies only to a refractometer",
+    "strainBuiltinLocked": "Built-in strains are read-only",
+    "profileWineOnly": "The sweetness profile is only available for wine batches",
+    "strainTempRange": "The minimum temperature cannot exceed the maximum",
+    "strainSlug": "The strain id is a slug of lowercase latin letters, digits and hyphens"
   },
   "language": {
     "label": "Interface language",
@@ -398,7 +449,9 @@
       "abv": "ABV",
       "ph": "pH",
       "tcal": "T_cal",
-      "ferment": "Fermentation"
+      "ferment": "Fermentation",
+      "alcoholTolerance": "Alcohol tolerance",
+      "sweetnessProfile": "Sweetness profile"
     },
     "termDesc": {
       "sg": "SG (Specific Gravity) — specific density relative to water (water = 1.000). The primary density unit in winemaking.",
@@ -410,7 +463,9 @@
       "abv": "ABV (Alcohol By Volume) — alcohol strength, the volume fraction of ethanol; shown in the app as «% ABV».",
       "ph": "pH — the acidity of the must or wine. It affects the course of fermentation, stability and taste.",
       "tcal": "T_cal — the hydrometer calibration temperature at which it reads accurately (usually 20 °C; older models use 15 or 17.5 °C).",
-      "ferment": "Fermentation — yeast converts sugar into alcohol and CO₂. Primary fermentation is the vigorous stage; finishing fermentation is the quiet completion."
+      "ferment": "Fermentation — yeast converts sugar into alcohol and CO₂. Primary fermentation is the vigorous stage; finishing fermentation is the quiet completion.",
+      "alcoholTolerance": "The maximum ABV a yeast strain can reach before fermentation stalls. Batch checks use the lowest limit among the added strains.",
+      "sweetnessProfile": "The desired category of the finished wine by residual sugar: dry — up to 4 g/L, semi-dry — up to 18, semi-sweet — up to 45, sweet — above. Only available for wine."
     },
     "title": "Help",
     "glossaryTitle": "Glossary",
@@ -450,6 +505,21 @@
         "title": "ABV (Hall formula)",
         "note": "OG/FG in SG; the result is % ABV. For batches measured with a refractometer, ABV comes from the Novotný model (from the same system of equations).",
         "formula": "ABV = (76.08 × (OG − FG) / (1.775 − OG)) × (FG / 0.794)"
+      },
+      "residualSugar": {
+        "formula": "sugar (g/L) = max(0, (SG − base) × 2600); base = 0.996 at ABV ≤ 11% ABV, then − 0.001 per 1% ABV",
+        "title": "Residual sugar estimate",
+        "note": "The estimate is reliable from semi-sweet and sweeter: the dry/semi-dry boundary lies within the method error, so typical dry wines read 0–10 g/L. Density-based values are affected by extract, which a hydrometer cannot distinguish from sugar."
+      },
+      "fermentationDegree": {
+        "formula": "attenuation (%) = (starting sugar − residual sugar) / starting sugar × 100; starting sugar = (OG − 0.996) × 2600",
+        "title": "Degree of fermentation",
+        "note": "Both sugar estimates come from the residual sugar formula on corrected density. 100% is exactly sugar 0 ('dry'), and the value never grows past 100%: a dry drink is less dense than water because of alcohol, so the classic 'apparent' attenuation by density would read above 100%. Limited by the accuracy of the sugar estimate at the dry/semi-dry boundary."
+      },
+      "potentialAbv": {
+        "formula": "potential (% ABV) = Hall(OG, FG 0.999); the safe maximum is the starting gravity whose potential equals the strain alcohol tolerance",
+        "title": "ABV potential and safe gravity",
+        "note": "The potential shows how strong the must would be after full fermentation. Compared with the strain's limit it gives a safe starting gravity: 'approaching' from 90% of the limit, 'exceeded' from 100%."
       }
     }
   },
@@ -504,6 +574,39 @@
       "notes": "Notes",
       "submit": "Create and select",
       "nameRequired": "Enter the strain name"
-    }
+    },
+    "strainSearch": "Search by name or producer",
+    "strainNoMatches": "No matches",
+    "strainGroupSuitable": "Matching the batch type",
+    "strainGroupOther": "Other strains"
+  },
+  "beverageType": {
+    "wine-white": "White wine",
+    "wine-red": "Red wine",
+    "cider": "Cider",
+    "mead": "Mead",
+    "berry-fruit": "Berry / fruit",
+    "other": "Other"
+  },
+  "sweetness": {
+    "dry": "Dry",
+    "semi-dry": "Semi-dry",
+    "semi-sweet": "Semi-sweet",
+    "sweet": "Sweet"
+  },
+  "guidance": {
+    "noTempIntersection": "The strains {{strains}} have no common comfortable temperature range",
+    "toleranceApproaching": "ABV {{abv, fixed1}}% is approaching the tolerance limit of {{strain}} ({{limit, fixed1}}% ABV)",
+    "toleranceExceeded": "ABV {{abv, fixed1}}% has exceeded the tolerance limit of {{strain}} ({{limit, fixed1}}% ABV)",
+    "tempBelow": "Temperature {{temp}} °C is below the comfortable range of {{strain}} (from {{min}} °C)",
+    "tempAbove": "Temperature {{temp}} °C is above the comfortable range of {{strain}} (up to {{max}} °C)",
+    "phBelow": "Starting pH {{ph, fixed1}} is below the recommended range for the type (from {{min, fixed1}})",
+    "phAbove": "Starting pH {{ph, fixed1}} is above the recommended range for the type (up to {{max, fixed1}})",
+    "ogNearSafe": "The must's potential is approaching {{strain}}'s limit — the safe maximum is {{safeBx, fixed1}} °Bx",
+    "ogAboveSafe": "The must is stronger than {{strain}}'s safe maximum ({{safeBx, fixed1}} °Bx)",
+    "targetAbovePotential": "This must cannot reach {{target, fixed1}}% ABV — its potential is {{potential, fixed1}}% ABV",
+    "targetAboveTolerance": "{{strain}} cannot reach {{target, fixed1}}% ABV (its limit is {{limit, fixed1}}% ABV)",
+    "targetBelowProfileWindow": "For the selected profile the wine will end up stronger than desired (window {{windowFrom, fixed1}}–{{windowTo, fixed1}}% ABV)",
+    "targetAboveProfileWindow": "For the selected profile the wine will end up weaker than desired (window {{windowFrom, fixed1}}–{{windowTo, fixed1}}% ABV)"
   }
 }

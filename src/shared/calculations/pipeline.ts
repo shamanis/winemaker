@@ -13,7 +13,7 @@ import { HYDROMETER_TEMP_K } from './correction'
 
 /**
  * Пайплайн коррекции замера плотности (design D3): сырое показание →
- * прибор → формулы → канонический SG + полный след пересчёта (спека 2.7).
+ * прибор → формулы → канонический SG + полный след пересчёта (спека measurement-correction).
  * Пайплайн независим от языка (design D6): след несёт машинные коды
  * сообщений и параметры; текст подставляет каталог переводов — при
  * предпросмотре в renderer и при сохранении в main.
@@ -76,7 +76,7 @@ export interface CorrectionStep {
 }
 
 export interface ResolvedMeasurement {
-  /** Каноническое значение для всех расчётов (спека 2.10). */
+  /** Каноническое значение для всех расчётов (спека measurement-correction). */
   readonly correctedSg: number | null
   readonly correctedBrix: number | null
   readonly corrections: CorrectionStep[]
@@ -209,7 +209,7 @@ export function resolveMeasurement(
       let sg: number
       if (formula === 'auto') {
         // Основная модель хода брожения — двухкомпонентная Novotný
-        // (docs/refractometer.md): корректна на всём протяжении,
+        // (спека measurement-correction): корректна на всём протяжении,
         // даёт истинный экстракт B, крепость A и кажущуюся SG.
         // R — показание с WCF; B₀ — истинный экстракт старта.
         const r = bfRaw * (instrument.wcf ?? 1)
