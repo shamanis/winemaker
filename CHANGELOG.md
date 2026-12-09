@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Add yeast" as a journal action: a yeast entry with strain, dose and date can be added from the batch timeline, and yeast and addition entries can be edited and deleted (previously dead buttons).
 - Batch card editing: title, raw material, volume, beverage type, sweetness profile and desired ABV (starting parameters and the start date are never editable; archived batches are read-only).
 - Help: the residual-sugar formula with its accuracy note, the ABV potential and safe starting density, plus glossary entries for alcohol tolerance and sweetness profile.
+- AGENTS.md: instructions for coding agents — the audience, the scope boundaries, the architecture rules and the working rules, moved from the removed design notes.
 
 ### Changed
 
@@ -27,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- Design notes `docs/vision.md` and `docs/refractometer.md`. The functional requirements and formulas are captured by the OpenSpec specs and the in-app help, and code comments now point to the specs. Sections of the vision without a spec counterpart — the out-of-scope list, deferred candidates, boundary principles, the architecture checklist and the success criteria — remain in the git history (`git show main:docs/vision.md`).
+- Design notes `docs/vision.md` and `docs/refractometer.md`. The functional requirements and formulas are captured by the OpenSpec specs and the in-app help, and code comments now point to the specs. The audience, the scope boundaries and the architecture rules moved to AGENTS.md; the success criteria of the vision remain in the git history (`git show main:docs/vision.md`).
 
 ## [0.2.0] — 2026-11-27
 
