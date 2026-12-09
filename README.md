@@ -14,10 +14,11 @@ The app is made for home winemakers who measure with a refractometer and АС-3-
 
 ## Features
 
-- **Batch journal.** Batches with status lifecycle (fermenting → finishing fermentation → aging → bottling → archived), yeast and additions from your own catalogs, a unified timeline of measurements, operations and status changes.
+- **Batch journal.** Batches with a mandatory beverage type (wine, cider, mead and more), desired ABV and sweetness profile, status lifecycle (fermenting → finishing fermentation → aging → bottling → archived), yeast and additions, a unified timeline where yeast entries can be added, edited and deleted.
 - **Honest measurements.** Full correction pipeline with a readable trace kept next to every measurement: raw reading → instrument → corrections → canonical value in SG, always shown in both units (SG and °Bx).
 - **Refractometer during fermentation.** A two-component physical model (Novotný) corrects readings across the whole fermentation; the classic Terrill formula and a linear Balling model are available as manual overrides.
-- **Analytics.** Current and final ABV, apparent attenuation, residual sugar, and a completion forecast shown as an honest date range.
+- **Analytics.** One and the same current ABV everywhere, sugar-based attenuation (0–100 %), an honest residual-sugar estimate (reliable from semi-sweet and sweeter), and a completion forecast shown as an honest date range.
+- **Built-in yeast reference with guidance.** 60 popular strains for wine, cider and mead with temperature ranges and alcohol tolerance (extendable by pull request). The app warns when fermentation temperature leaves the strains' comfort range, when ABV approaches their tolerance limit, when starting pH or starting gravity are out of range, when the desired ABV or sweetness profile is physically unreachable — and shows two progress bars toward your targets.
 - **Density chart** with per-instrument markers and a clickable link from every point back to the measurement card.
 - **Your instruments, your calibration.** Personal WCF from a one-shot calibration pair, per-hydrometer °Bx offset and calibration temperature.
 - **Two interface languages** — Russian and English — switched instantly in Settings; English units follow the language (for example, % ABV instead of % vol.).

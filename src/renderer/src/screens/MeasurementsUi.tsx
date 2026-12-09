@@ -4,14 +4,17 @@ import type { BatchDto, MeasurementDto, MeasurementKind } from '@shared/ipc/cont
 import { measurementKindSchema } from '@shared/ipc/contracts'
 import { resolveMeasurement, type PipelineContext, type TraceMessage } from '@shared/calculations/pipeline'
 import { formatDensity } from '@shared/calculations/analysis'
+import { evaluate } from '@shared/calculations/guidance'
 import { toUtcIso } from '@shared/time/utc'
 import { useCatalogsStore } from '../store/catalogs-store'
 import { Modal } from '../ui/Modal'
+import { Select } from '../ui/Select'
 import { useSettingsStore } from '../store/settings-store'
 import {
   useMeasurementsStore,
   lastDensityMeasurement
 } from '../store/measurements-store'
+import { guidanceBatch, guidanceMeasurements, guidanceYeast, warningText } from '../guidance-adapter'
 import { describeError } from '../errors'
 
 /** Сообщение следа к тексту: по коду на текущем языке; записи без кодов — сохранённый текст. */
@@ -112,6 +115,7 @@ export function MeasurementDialog(props: {
   const instrument = instruments.find((i) => i.id === instrumentId) ?? null
   const isHydrometer = instrument?.type === 'hydrometer'
 
+
   // Ареометры пользователя имеют только шкалу Brix — при выборе ареометра
   // единицы переключаются на °Bx автоматически.
   useEffect(() => {
@@ -142,6 +146,64 @@ export function MeasurementDialog(props: {
       )
     }
   }, [kind, rawValue, unit, instrumentId, tempC, isHydrometer, batch, measuredAt, instruments, t])
+
+  const strains = useCatalogsStore((s) => s.strains)
+
+  /* Предупреждения по штаммам на вводимое значение — до сохранения:
+     дата замера определяет, какие внесения дрожжей учитываются. */
+  const warnings = useMemo(() => {
+    const value = Number(rawValue)
+    if (rawValue.trim() === '' || !Number.isFinite(value)) return []
+    const enteredAtUtc = measuredAt ? toUtcIso(new Date(measuredAt)) : toUtcIso(new Date())
+    const synthetic: MeasurementDto | null =
+      kind === 'temperature'
+        ? {
+            id: 'entered',
+            batchId: batch.id,
+            kind: 'temperature',
+            instrumentId: null,
+            rawValue: value,
+            unit: 'sg',
+            tempC: value,
+            correctedSg: null,
+            correctedBrix: null,
+            corrections: { steps: [], warnings: [], infos: [] },
+            measuredAtUtc: enteredAtUtc,
+            notes: null,
+            createdAtUtc: enteredAtUtc,
+            updatedAtUtc: enteredAtUtc
+          }
+        : kind === 'density'
+          ? {
+              id: 'entered',
+              batchId: batch.id,
+              kind: 'density',
+              instrumentId: instrumentId || null,
+              rawValue: value,
+              unit,
+              tempC: tempC.trim() !== '' ? Number(tempC) : null,
+              correctedSg:
+                preview && 'resolved' in preview && preview.resolved
+                  ? preview.resolved.correctedSg
+                  : null,
+              correctedBrix: null,
+              corrections: { steps: [], warnings: [], infos: [] },
+              measuredAtUtc: enteredAtUtc,
+              notes: null,
+              createdAtUtc: enteredAtUtc,
+              updatedAtUtc: enteredAtUtc
+            }
+          : null // замер pH в журнале не проверяется (спека fermentation-guidance)
+    return evaluate({
+      batch: guidanceBatch(batch),
+      yeast: guidanceYeast(batch.yeast, strains),
+      measurements: guidanceMeasurements(
+        synthetic ? [...(measurementsByBatch ?? []), synthetic] : (measurementsByBatch ?? []),
+        instruments
+      ),
+      asOfUtc: enteredAtUtc
+    })
+  }, [rawValue, kind, measuredAt, batch, strains, instruments, preview, measurementsByBatch, unit, instrumentId, tempC])
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -187,11 +249,14 @@ export function MeasurementDialog(props: {
 
         <label>
           {t('measurements.kindLabel')}
-          <select value={kind} onChange={(e) => setKind(e.target.value as MeasurementKind)}>
-            {measurementKindSchema.options.map((v) => (
-              <option key={v} value={v}>{t(`measurements.kind.${v}`)}</option>
-            ))}
-          </select>
+          <Select
+            value={kind}
+            onChange={(value) => setKind(value as MeasurementKind)}
+            options={measurementKindSchema.options.map((v) => ({
+              value: v,
+              label: t(`measurements.kind.${v}`)
+            }))}
+          />
         </label>
 
         {kind === 'density' ? (
@@ -210,25 +275,29 @@ export function MeasurementDialog(props: {
               </label>
               <label>
                 {t('measurements.field.units')}
-                <select value={unit} onChange={(e) => setUnit(e.target.value as 'sg' | 'brix')}>
-                  <option value="brix">Brix</option>
-                  <option value="sg">SG</option>
-                </select>
+                <Select
+                  value={unit}
+                  onChange={(value) => setUnit(value as 'sg' | 'brix')}
+                  options={[
+                    { value: 'brix', label: 'Brix' },
+                    { value: 'sg', label: 'SG' }
+                  ]}
+                />
               </label>
             </div>
             <label>
               {t('measurements.field.instrument')}
-              <select
+              <Select
                 value={instrumentId}
-                onChange={(e) => setInstrumentId(e.target.value)}
-              >
-                <option value="">{t('measurements.chooseInstrument')}</option>
-                {instruments.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name} ({t(`catalogs.type.${i.type}`)})
-                  </option>
-                ))}
-              </select>
+                onChange={setInstrumentId}
+                options={[
+                  { value: '', label: t('measurements.chooseInstrument') },
+                  ...instruments.map((i) => ({
+                    value: i.id,
+                    label: `${i.name} (${t(`catalogs.type.${i.type}`)})`
+                  }))
+                ]}
+              />
             </label>
             <label>
               {isHydrometer ? t('measurements.tempHydrometer') : t('measurements.temp')}
@@ -279,6 +348,20 @@ export function MeasurementDialog(props: {
         )}
 
         {error ? <p className="error-text">{error}</p> : null}
+
+        {/* Предупреждения по штаммам и типу — до сохранения (спека fermentation-guidance):
+            считаются по вводимому значению и дате замера */}
+        {warnings.length > 0 ? (
+          <div className="attention-block" aria-live="polite">
+            <h3>{t('batches.attention')}</h3>
+            <ul>
+              {warningText(warnings, t).map((text, i) => (
+                <li key={i}>{text}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
       <div className="form-actions">
         <button type="submit">{t('common.save')}</button>
         <button type="button" onClick={onClose}>{t('common.close')}</button>

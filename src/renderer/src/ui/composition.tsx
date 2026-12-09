@@ -1,11 +1,19 @@
 import { useState, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AdditionInput, AdditionKind, StrainDto, YeastInput } from '@shared/ipc/contracts'
-import { additionKindSchema } from '@shared/ipc/contracts'
+import type {
+  AdditionInput,
+  AdditionKind,
+  BeverageType,
+  StrainDto,
+  YeastInput
+} from '@shared/ipc/contracts'
+import { additionKindSchema, beverageTypeSchema } from '@shared/ipc/contracts'
 import type { TranslateFn } from '@shared/i18n/create-i18n'
 import { api } from '../api'
 import { useCatalogsStore } from '../store/catalogs-store'
 import { Modal } from './Modal'
+import { Select } from './Select'
+import { StrainPicker } from './StrainPicker'
 import { describeError } from '../errors'
 
 /**
@@ -161,10 +169,10 @@ export function validateAdditionRows(rows: AdditionRow[], t: TranslateFn): strin
   return null
 }
 
-const NEW_STRAIN = '__new__'
-
 /** Быстрое создание штамма из формы партии: попадает в справочник и в строку. */
 function NewStrainModal(props: {
+  /** Тип партии — по умолчанию подставляется в поле типа штамма (спека reference-catalogs). */
+  batchType: BeverageType
   onCreated(strain: StrainDto): void
   onClose(): void
 }): ReactElement {
@@ -193,7 +201,8 @@ function NewStrainModal(props: {
         tempMinC: num('tempMinC'),
         tempMaxC: num('tempMaxC'),
         alcoholTolerancePct: num('alcoholTolerancePct'),
-        notes: String(data.get('notes') ?? '').trim() || null
+        notes: String(data.get('notes') ?? '').trim() || null,
+        beverageType: (String(data.get('beverageType')) || props.batchType) as BeverageType
       })
       props.onCreated(created)
     } catch (e) {
@@ -212,6 +221,17 @@ function NewStrainModal(props: {
         <label>
           {t('composition.newStrain.name')}
           <input name="name" required placeholder={t('composition.newStrain.namePh')} />
+        </label>
+        <label>
+          {t('catalogs.field.beverageType')}
+          <Select
+            name="beverageType"
+            defaultValue={props.batchType}
+            options={beverageTypeSchema.options.map((type) => ({
+              value: type,
+              label: t(`beverageType.${type}`)
+            }))}
+          />
         </label>
         <label>
           {t('composition.newStrain.producer')}
@@ -247,6 +267,8 @@ export function YeastRowsEditor(props: {
   rows: YeastRow[]
   onChange(rows: YeastRow[]): void
   strains: StrainDto[]
+  /** Тип партии: подходящие штаммы идут первыми, тип по умолчанию у нового штамма. */
+  batchType: BeverageType
 }): ReactElement {
   const { t } = useTranslation()
   const { rows, onChange, strains } = props
@@ -265,23 +287,20 @@ export function YeastRowsEditor(props: {
           <div className="inline-fields">
             <label>
               {t('composition.strainFromCatalog')}
-              <select
-                value={row.strainId}
-                onChange={(e) => {
-                  if (e.target.value === NEW_STRAIN) {
-                    setCreatingFor(idx)
-                    return
-                  }
-                  update(idx, { strainId: e.target.value })
-                }}
-              >
-                <option value="">{t('composition.chooseStrain')}</option>
-                {strains.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-                <option value={NEW_STRAIN}>{t('composition.newStrainOption')}</option>
-              </select>
+              <StrainPicker
+                strains={strains}
+                batchType={props.batchType}
+                value={row.strainId === '' ? null : row.strainId}
+                onChange={(strainId) => update(idx, { strainId })}
+              />
             </label>
+            <button
+              type="button"
+              className="row-remove"
+              onClick={() => setCreatingFor(idx)}
+            >
+              {t('composition.newStrainOption')}
+            </button>
           </div>
           <div className="inline-fields">
             <label>
@@ -296,12 +315,11 @@ export function YeastRowsEditor(props: {
             </label>
             <label>
               {t('composition.units')}
-              <select
+              <Select
                 value={row.doseUnit}
-                onChange={(e) => update(idx, { doseUnit: e.target.value as DoseUnit })}
-              >
-                {DOSE_UNITS.map((u) => <option key={u} value={u}>{t(`batches.doseUnit.${u}`)}</option>)}
-              </select>
+                onChange={(value) => update(idx, { doseUnit: value as DoseUnit })}
+                options={DOSE_UNITS.map((u) => ({ value: u, label: t(`batches.doseUnit.${u}`) }))}
+              />
             </label>
             <label>
               {t('composition.addedAt')}
@@ -334,6 +352,7 @@ export function YeastRowsEditor(props: {
       </button>
       {creatingFor != null ? (
         <NewStrainModal
+          batchType={props.batchType}
           onCreated={(strain) => {
             update(creatingFor, { strainId: strain.id })
             setCreatingFor(null)
@@ -373,14 +392,11 @@ export function AdditionRowsEditor(props: {
             </label>
             <label>
               {t('composition.kind')}
-              <select
+              <Select
                 value={row.kind}
-                onChange={(e) => update(idx, { kind: e.target.value as AdditionKind })}
-              >
-                {additionKindSchema.options.map((v) => (
-                  <option key={v} value={v}>{t(`batches.additionKind.${v}`)}</option>
-                ))}
-              </select>
+                onChange={(value) => update(idx, { kind: value as AdditionKind })}
+                options={additionKindSchema.options.map((v) => ({ value: v, label: t(`batches.additionKind.${v}`) }))}
+              />
             </label>
             <label>
               {t('composition.dose')}
@@ -394,12 +410,11 @@ export function AdditionRowsEditor(props: {
             </label>
             <label>
               {t('composition.units')}
-              <select
+              <Select
                 value={row.doseUnit}
-                onChange={(e) => update(idx, { doseUnit: e.target.value as DoseUnit })}
-              >
-                {DOSE_UNITS.map((u) => <option key={u} value={u}>{t(`batches.doseUnit.${u}`)}</option>)}
-              </select>
+                onChange={(value) => update(idx, { doseUnit: value as DoseUnit })}
+                options={DOSE_UNITS.map((u) => ({ value: u, label: t(`batches.doseUnit.${u}`) }))}
+              />
             </label>
             <label>
               {t('composition.addedAtDate')}
@@ -435,6 +450,8 @@ export function CompositionDialog(props: {
   initialYeast: YeastRow[]
   initialAdditions: AdditionRow[]
   strains: StrainDto[]
+  /** Тип партии — порядок списка и тип по умолчанию у нового штамма. */
+  batchType: BeverageType
   onClose(): void
   onSaveYeast(rows: YeastInput[]): Promise<void>
   onSaveAdditions(rows: AdditionInput[]): Promise<void>
@@ -472,7 +489,12 @@ export function CompositionDialog(props: {
     <Modal title={props.title} wide onClose={props.onClose}>
       <form onSubmit={(e) => void submit(e)}>
         {props.kind === 'yeast' ? (
-          <YeastRowsEditor rows={yeastRows} onChange={setYeastRows} strains={props.strains} />
+          <YeastRowsEditor
+            rows={yeastRows}
+            onChange={setYeastRows}
+            strains={props.strains}
+            batchType={props.batchType}
+          />
         ) : (
           <AdditionRowsEditor rows={additionRows} onChange={setAdditionRows} />
         )}

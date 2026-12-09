@@ -1,6 +1,7 @@
-import { desc, eq, inArray, isNull } from 'drizzle-orm'
+import { desc, eq, inArray } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import { AppError } from '../../shared/ipc/errors'
+import type { BeverageType, SweetnessProfile } from '../../shared/ipc/contracts'
 import {
   batches,
   batchAdditions,
@@ -31,6 +32,9 @@ export const BATCH_STATUSES = [
 
 export type BatchStatus = (typeof BATCH_STATUSES)[number]
 
+/** Типы, для которых допустим профиль сладости (design D11). */
+const WINE_TYPES: readonly BeverageType[] = ['wine-white', 'wine-red']
+
 /** Штамм партии — только ссылка на справочник; имя/производитель резолвит сервер. */
 export interface BatchYeastInput {
   strainId: string
@@ -38,6 +42,24 @@ export interface BatchYeastInput {
   doseUnit: string
   addedAtUtc: string
   productionDateUtc?: string | null
+}
+
+/** Правка одной записи о дрожжах по её идентификатору (design D13). */
+export interface YeastRowPatch {
+  doseAmount?: number
+  doseUnit?: string
+  addedAtUtc?: string
+  productionDateUtc?: string | null
+}
+
+/** Правка одной записи о добавке по её идентификатору (design D13). */
+export interface AdditionRowPatch {
+  name?: string
+  kind?: string
+  doseAmount?: number
+  doseUnit?: string
+  addedAtUtc?: string
+  notes?: string | null
 }
 
 export interface BatchAdditionInput {
@@ -73,7 +95,9 @@ export interface FinalResult {
 export interface CreateBatchInput {
   title: string
   rawMaterial: string
-  style?: string | null
+  beverageType: BeverageType
+  targetAbvPct?: number | null
+  sweetnessProfile?: SweetnessProfile | null
   volumeLiters?: number | null
   startDateUtc: string
   startParams: {
@@ -85,8 +109,18 @@ export interface CreateBatchInput {
   additions: BatchAdditionInput[]
 }
 
+/** Правка карточки партии: стартовые параметры и дата не редактируются (design D14). */
+export interface BatchUpdatePatch {
+  title?: string
+  rawMaterial?: string
+  volumeLiters?: number | null
+  beverageType?: BeverageType
+  targetAbvPct?: number | null
+  sweetnessProfile?: SweetnessProfile | null
+}
+
 export interface BatchFull {
-  batch: BatchRow
+  batch: BatchRow & { yeast: BatchYeastRow[] }
   yeast: BatchYeastRow[]
   additions: BatchAdditionRow[]
   history: BatchStatusHistoryRow[]
@@ -104,6 +138,7 @@ export class BatchRepository {
    * дрожжи + добавки + запись истории «постановка» (fermenting).
    */
   create(input: CreateBatchInput): BatchFull {
+    this.assertProfileAllowed(input.beverageType, input.sweetnessProfile ?? null)
     const created = this.db.transaction((): BatchRow => {
       const instrument = input.startParams.gravity.raw.instrumentId
         ? this.db
@@ -128,7 +163,9 @@ export class BatchRepository {
         id: randomUUID(),
         title: input.title,
         rawMaterial: input.rawMaterial,
-        style: input.style ?? null,
+        beverageType: input.beverageType,
+        targetAbvPct: input.targetAbvPct ?? null,
+        sweetnessProfile: input.sweetnessProfile ?? null,
         volumeLiters: input.volumeLiters ?? null,
         startDateUtc: input.startDateUtc,
         status: 'fermenting',
@@ -143,18 +180,7 @@ export class BatchRepository {
 
       for (const yeast of input.yeast) {
         const strain = this.resolveStrain(yeast.strainId)
-        const row: NewBatchYeastRow = {
-          id: randomUUID(),
-          batchId: batch.id,
-          strainId: strain.id,
-          strainName: strain.name,
-          producer: strain.producer ?? null,
-          doseAmount: yeast.doseAmount,
-          doseUnit: yeast.doseUnit,
-          addedAtUtc: yeast.addedAtUtc,
-          productionDateUtc: yeast.productionDateUtc ?? null
-        }
-        this.db.insert(batchYeast).values(row).run()
+        this.insertYeastRow(batch.id, yeast, strain)
       }
 
       for (const addition of input.additions) {
@@ -178,30 +204,44 @@ export class BatchRepository {
     return this.get(created.id) as BatchFull
   }
 
-  listActive(): BatchRow[] {
-    return this.db
+  listActive(): Array<BatchRow & { yeast: BatchYeastRow[] }> {
+    const rows = this.db
       .select()
       .from(batches)
       .where(inArray(batches.status, ['fermenting', 'slow-fermenting', 'aging', 'bottling']))
       .orderBy(desc(batches.startDateUtc))
       .all()
+    return this.attachYeast(rows)
   }
 
-  listArchived(): BatchRow[] {
-    return this.db
+  listArchived(): Array<BatchRow & { yeast: BatchYeastRow[] }> {
+    const rows = this.db
       .select()
       .from(batches)
       .where(eq(batches.status, 'archived'))
       .orderBy(desc(batches.archivedAtUtc))
       .all()
+    return this.attachYeast(rows)
+  }
+
+  /** Дрожжи всех партий одним запросом — предупреждения списка считаются на лету. */
+  private attachYeast(rows: BatchRow[]): Array<BatchRow & { yeast: BatchYeastRow[] }> {
+    if (rows.length === 0) return []
+    const yeast = this.db
+      .select()
+      .from(batchYeast)
+      .where(inArray(batchYeast.batchId, rows.map((r) => r.id)))
+      .all()
+    return rows.map((r) => ({ ...r, yeast: yeast.filter((y) => y.batchId === r.id) }))
   }
 
   get(id: string): BatchFull | undefined {
     const batch = this.db.select().from(batches).where(eq(batches.id, id)).get()
     if (!batch) return undefined
+    const yeast = this.db.select().from(batchYeast).where(eq(batchYeast.batchId, id)).all()
     return {
-      batch,
-      yeast: this.db.select().from(batchYeast).where(eq(batchYeast.batchId, id)).all(),
+      batch: { ...batch, yeast },
+      yeast,
       additions: this.db
         .select()
         .from(batchAdditions)
@@ -251,13 +291,31 @@ export class BatchRepository {
     return this.get(id)
   }
 
-  update(
-    id: string,
-    patch: Partial<Pick<BatchRow, 'title' | 'rawMaterial' | 'style' | 'volumeLiters'>>
-  ): BatchFull | undefined {
+  /**
+   * Правка карточки партии (design D14): название, сырьё, объём, тип,
+   * цели. Стартовые параметры и дата постановки в патче отсутствуют;
+   * архивная партия не редактируется.
+   */
+  update(id: string, patch: BatchUpdatePatch): BatchFull | undefined {
+    const batch = this.db.select().from(batches).where(eq(batches.id, id)).get()
+    if (!batch) return undefined
+    if (batch.status === 'archived') {
+      throw new AppError('errors.batchArchived')
+    }
+    const beverageType = patch.beverageType ?? (batch.beverageType as BeverageType)
+    const sweetnessProfile =
+      patch.sweetnessProfile !== undefined ? patch.sweetnessProfile : (batch.sweetnessProfile as SweetnessProfile | null)
+    this.assertProfileAllowed(beverageType, sweetnessProfile)
     const updated = this.db.update(batches).set(patch).where(eq(batches.id, id)).returning().get()
     if (updated) this.markDirty()
     return updated ? this.get(id) : undefined
+  }
+
+  /** Профиль сладости — только для винных типов (design D11, D14). */
+  private assertProfileAllowed(beverageType: BeverageType, profile: SweetnessProfile | null): void {
+    if (profile != null && !WINE_TYPES.includes(beverageType)) {
+      throw new AppError('errors.profileWineOnly')
+    }
   }
 
   /**
@@ -271,21 +329,97 @@ export class BatchRepository {
       tx.delete(batchYeast).where(eq(batchYeast.batchId, batchId)).run()
       for (const yeast of rows) {
         const strain = this.resolveStrain(yeast.strainId)
-        tx.insert(batchYeast).values({
-          id: randomUUID(),
-          batchId,
-          strainId: strain.id,
-          strainName: strain.name,
-          producer: strain.producer ?? null,
-          doseAmount: yeast.doseAmount,
-          doseUnit: yeast.doseUnit,
-          addedAtUtc: yeast.addedAtUtc,
-          productionDateUtc: yeast.productionDateUtc ?? null
-        }).run()
+        tx.insert(batchYeast).values(this.yeastRow(batchId, yeast, strain)).run()
       }
     })
     this.markDirty()
     return this.get(batchId)
+  }
+
+  /** Вносит одну запись о дрожжах со снимком характеристик штамма (design D13). */
+  addYeastRow(batchId: string, yeast: BatchYeastInput): BatchFull | undefined {
+    const batch = this.db.select().from(batches).where(eq(batches.id, batchId)).get()
+    if (!batch) return undefined
+    const strain = this.resolveStrain(yeast.strainId)
+    this.db.insert(batchYeast).values(this.yeastRow(batchId, yeast, strain)).run()
+    this.markDirty()
+    return this.get(batchId)
+  }
+
+  /** Правит запись о дрожжах по идентификатору; штамм записи не меняется. */
+  updateYeastRow(rowId: string, patch: YeastRowPatch): BatchFull | undefined {
+    const row = this.db.select().from(batchYeast).where(eq(batchYeast.id, rowId)).get()
+    if (!row) return undefined
+    this.db.update(batchYeast).set(patch).where(eq(batchYeast.id, rowId)).run()
+    this.markDirty()
+    return this.get(row.batchId)
+  }
+
+  deleteYeastRow(rowId: string): boolean {
+    const row = this.db.select().from(batchYeast).where(eq(batchYeast.id, rowId)).get()
+    if (!row) return false
+    this.db.delete(batchYeast).where(eq(batchYeast.id, rowId)).run()
+    this.markDirty()
+    return true
+  }
+
+  /** Вносит одну запись о добавке (design D13). */
+  addAdditionRow(batchId: string, addition: BatchAdditionInput): BatchFull | undefined {
+    const batch = this.db.select().from(batches).where(eq(batches.id, batchId)).get()
+    if (!batch) return undefined
+    const row: NewBatchAdditionRow = {
+      id: randomUUID(),
+      batchId,
+      name: addition.name,
+      kind: addition.kind,
+      doseAmount: addition.doseAmount,
+      doseUnit: addition.doseUnit,
+      addedAtUtc: addition.addedAtUtc,
+      notes: addition.notes ?? null
+    }
+    this.db.insert(batchAdditions).values(row).run()
+    this.markDirty()
+    return this.get(batchId)
+  }
+
+  /** Правит запись о добавке по идентификатору. */
+  updateAdditionRow(rowId: string, patch: AdditionRowPatch): BatchFull | undefined {
+    const row = this.db.select().from(batchAdditions).where(eq(batchAdditions.id, rowId)).get()
+    if (!row) return undefined
+    this.db.update(batchAdditions).set(patch).where(eq(batchAdditions.id, rowId)).run()
+    this.markDirty()
+    return this.get(row.batchId)
+  }
+
+  deleteAdditionRow(rowId: string): boolean {
+    const row = this.db.select().from(batchAdditions).where(eq(batchAdditions.id, rowId)).get()
+    if (!row) return false
+    this.db.delete(batchAdditions).where(eq(batchAdditions.id, rowId)).run()
+    this.markDirty()
+    return true
+  }
+
+  /** Строка дрожжей со снимком характеристик штамма (design D7). */
+  private yeastRow(batchId: string, yeast: BatchYeastInput, strain: YeastStrainRow): NewBatchYeastRow {
+    return {
+      id: randomUUID(),
+      batchId,
+      strainId: strain.id,
+      strainName: strain.name,
+      producer: strain.producer ?? null,
+      strainType: strain.beverageType,
+      tempMinC: strain.tempMinC ?? null,
+      tempMaxC: strain.tempMaxC ?? null,
+      alcoholTolerancePct: strain.alcoholTolerancePct ?? null,
+      doseAmount: yeast.doseAmount,
+      doseUnit: yeast.doseUnit,
+      addedAtUtc: yeast.addedAtUtc,
+      productionDateUtc: yeast.productionDateUtc ?? null
+    }
+  }
+
+  private insertYeastRow(batchId: string, yeast: BatchYeastInput, strain: YeastStrainRow): void {
+    this.db.insert(batchYeast).values(this.yeastRow(batchId, yeast, strain)).run()
   }
 
   /**

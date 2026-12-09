@@ -1,6 +1,7 @@
 import { useEffect, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSettingsStore } from '../store/settings-store'
+import { Select } from '../ui/Select'
 import { LANGUAGES } from '@shared/i18n/locales'
 
 /**
@@ -44,29 +45,37 @@ export function SettingsScreen(): ReactElement {
       <form className="form-grid" onChange={(e) => onChange(e)}>
         <label>
           {t('settings.densityUnit')}
-          <select name="densityUnit" defaultValue={settings.densityUnit}>
-            <option value="sg">{t('settings.densityUnit.sg')}</option>
-            <option value="brix">{t('settings.densityUnit.brix')}</option>
-          </select>
+          <Select
+            name="densityUnit"
+            defaultValue={settings.densityUnit}
+            options={[
+              { value: 'sg', label: t('settings.densityUnit.sg') },
+              { value: 'brix', label: t('settings.densityUnit.brix') }
+            ]}
+          />
         </label>
         <label>
           {t('settings.correctionFormula')}
-          <select name="correctionFormula" defaultValue={settings.correctionFormula}>
-            <option value="auto">{t('settings.correctionFormula.auto')}</option>
-            <option value="terrill">{t('settings.correctionFormula.terrill')}</option>
-            <option value="linear">{t('settings.correctionFormula.linear')}</option>
-          </select>
+          <Select
+            name="correctionFormula"
+            defaultValue={settings.correctionFormula}
+            options={[
+              { value: 'auto', label: t('settings.correctionFormula.auto') },
+              { value: 'terrill', label: t('settings.correctionFormula.terrill') },
+              { value: 'linear', label: t('settings.correctionFormula.linear') }
+            ]}
+          />
         </label>
         <label>
           {t('language.label')}
-          <select name="language" defaultValue={settings.language}>
-            <option value="system">{t('language.system')}</option>
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.nativeName}
-              </option>
-            ))}
-          </select>
+          <Select
+            name="language"
+            defaultValue={settings.language}
+            options={[
+              { value: 'system', label: t('language.system') },
+              ...LANGUAGES.map((l) => ({ value: l.code, label: l.nativeName }))
+            ]}
+          />
         </label>
         <p className="muted">
           {t('settings.hint')}

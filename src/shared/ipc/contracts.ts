@@ -26,6 +26,24 @@ export const instrumentTypeSchema = z.enum([
 ])
 export type InstrumentType = z.infer<typeof instrumentTypeSchema>
 
+/**
+ * Единое перечисление типа напитка — у партии и у штамма
+ * (design add-yeast-reference-and-guidance D1).
+ */
+export const beverageTypeSchema = z.enum([
+  'wine-white',
+  'wine-red',
+  'cider',
+  'mead',
+  'berry-fruit',
+  'other'
+])
+export type BeverageType = z.infer<typeof beverageTypeSchema>
+
+/** Желаемый профиль сладости — только для винных партий (design D11). */
+export const sweetnessProfileSchema = z.enum(['dry', 'semi-dry', 'semi-sweet', 'sweet'])
+export type SweetnessProfile = z.infer<typeof sweetnessProfileSchema>
+
 export const instrumentInputSchema = z.object({
   name: z.string().min(1),
   type: instrumentTypeSchema,
@@ -60,12 +78,15 @@ export const strainInputSchema = z.object({
   tempMinC: z.number().nullable().optional(),
   tempMaxC: z.number().nullable().optional(),
   alcoholTolerancePct: z.number().nullable().optional(),
-  notes: z.string().nullable().optional()
+  notes: z.string().nullable().optional(),
+  /** Тип напитка обязателен у своих штаммов (спека reference-catalogs). */
+  beverageType: beverageTypeSchema
 })
 export type StrainInput = z.infer<typeof strainInputSchema>
 
 export const strainDtoSchema = strainInputSchema.extend({
   id: z.string(),
+  isBuiltin: z.boolean(),
   createdAtUtc: z.string(),
   updatedAtUtc: z.string()
 })
@@ -121,16 +142,42 @@ export const yeastInputSchema = z.object({
 })
 export type YeastInput = z.infer<typeof yeastInputSchema>
 
+/** Правка одной записи о дрожжах; штамм записи не меняется (design D13). */
+export const yeastRowPatchSchema = z.object({
+  doseAmount: z.number().positive().optional(),
+  doseUnit: z.enum(['g', 'ml', 'packet', 'tablet']).optional(),
+  addedAtUtc: z.string().optional(),
+  productionDateUtc: z.string().nullable().optional()
+})
+export type YeastRowPatch = z.infer<typeof yeastRowPatchSchema>
+
 export const yeastDtoSchema = yeastInputSchema.extend({
   id: z.string(),
   batchId: z.string(),
   strainName: z.string(),
-  producer: z.string().nullable().optional()
+  producer: z.string().nullable().optional(),
+  /** Снимок характеристик штамма на момент внесения (design D7). */
+  strainType: beverageTypeSchema.nullable().optional(),
+  tempMinC: z.number().nullable().optional(),
+  tempMaxC: z.number().nullable().optional(),
+  alcoholTolerancePct: z.number().nullable().optional()
 })
 export type YeastDto = z.infer<typeof yeastDtoSchema>
 
 export const additionKindSchema = z.enum(['nutrient', 'enzyme', 'so2', 'sugar', 'acid', 'other'])
 export type AdditionKind = z.infer<typeof additionKindSchema>
+
+/** Правка одной записи о добавке по её идентификатору (design D13). */
+export const additionRowPatchSchema = z.object({
+  name: z.string().min(1).optional(),
+  kind: additionKindSchema.optional(),
+  doseAmount: z.number().positive().optional(),
+  doseUnit: z.string().min(1).optional(),
+  addedAtUtc: z.string().optional(),
+  notes: z.string().nullable().optional()
+})
+export type AdditionRowPatch = z.infer<typeof additionRowPatchSchema>
+
 
 export const additionInputSchema = z.object({
   name: z.string().min(1),
@@ -188,18 +235,40 @@ export const finalResultSchema = z.object({
 })
 export type FinalResultDto = z.infer<typeof finalResultSchema>
 
+/** Сводка записи дрожжей для списка партий: предупреждения считаются на лету (design D10). */
+export const yeastSummaryDtoSchema = z.object({
+  id: z.string(),
+  strainId: z.string().nullable(),
+  strainName: z.string(),
+  producer: z.string().nullable(),
+  /** Снимок характеристик штамма на момент внесения (design D7). */
+  strainType: beverageTypeSchema.nullable(),
+  tempMinC: z.number().nullable(),
+  tempMaxC: z.number().nullable(),
+  alcoholTolerancePct: z.number().nullable(),
+  doseAmount: z.number().nullable(),
+  doseUnit: z.string(),
+  addedAtUtc: z.string(),
+  productionDateUtc: z.string().nullable()
+})
+export type YeastSummaryDto = z.infer<typeof yeastSummaryDtoSchema>
+
 export const batchDtoSchema = z.object({
   id: z.string(),
   title: z.string(),
   rawMaterial: z.string(),
-  style: z.string().nullable(),
+  beverageType: beverageTypeSchema,
+  targetAbvPct: z.number().nullable(),
+  sweetnessProfile: sweetnessProfileSchema.nullable(),
   volumeLiters: z.number().nullable(),
   startDateUtc: z.string(),
   status: batchStatusSchema,
   startParams: startParamsDtoSchema,
   finalResult: finalResultSchema.nullable(),
   createdAtUtc: z.string(),
-  archivedAtUtc: z.string().nullable()
+  archivedAtUtc: z.string().nullable(),
+  /** Дрожжи партии — для расчёта предупреждений в списке. */
+  yeast: z.array(yeastSummaryDtoSchema)
 })
 export type BatchDto = z.infer<typeof batchDtoSchema>
 
@@ -222,7 +291,12 @@ export type BatchFullDto = z.infer<typeof batchFullDtoSchema>
 export const batchCreateSchema = z.object({
   title: z.string().min(1),
   rawMaterial: z.string().min(1),
-  style: z.string().nullable().optional(),
+  /** Тип напитка обязателен (спека batch-management); «Стиль» больше не используется. */
+  beverageType: beverageTypeSchema,
+  /** Желаемая крепость, % об. — необязательно (design D11). */
+  targetAbvPct: z.number().positive().nullable().optional(),
+  /** Профиль сладости — только для вина; проверяется на сервере (design D14). */
+  sweetnessProfile: sweetnessProfileSchema.nullable().optional(),
   volumeLiters: z.number().positive().nullable().optional(),
   startDateUtc: z.string(),
   startParams: startParamsInputSchema,
@@ -483,8 +557,10 @@ export const channels = {
       patch: z.object({
         title: z.string().min(1).optional(),
         rawMaterial: z.string().min(1).optional(),
-        style: z.string().nullable().optional(),
-        volumeLiters: z.number().positive().nullable().optional()
+        volumeLiters: z.number().positive().nullable().optional(),
+        beverageType: beverageTypeSchema.optional(),
+        targetAbvPct: z.number().positive().nullable().optional(),
+        sweetnessProfile: sweetnessProfileSchema.nullable().optional()
       })
     }),
     response: z.object({ full: batchFullDtoSchema.nullable() })
@@ -518,6 +594,49 @@ export const channels = {
     name: 'batches:set-additions',
     request: z.object({ batchId: z.string().min(1), additions: z.array(additionInputSchema) }),
     response: z.object({ full: batchFullDtoSchema.nullable() })
+  }),
+
+  /* Построчные правки дрожжей и добавок: журнал вносит, правит и удаляет
+     отдельные записи (design D13); состав целиком меняется из карточки. */
+  batchesAddYeast: defineChannel({
+    name: 'batches:add-yeast',
+    request: z.object({ batchId: z.string().min(1), yeast: yeastInputSchema }),
+    response: z.object({ full: batchFullDtoSchema.nullable() })
+  }),
+  batchesUpdateYeast: defineChannel({
+    name: 'batches:update-yeast',
+    request: z.object({ rowId: z.string().min(1), patch: yeastRowPatchSchema }),
+    response: z.object({ full: batchFullDtoSchema.nullable() })
+  }),
+  batchesDeleteYeast: defineChannel({
+    name: 'batches:delete-yeast',
+    request: z.object({ rowId: z.string().min(1) }),
+    response: z.object({ ok: z.boolean() })
+  }),
+  batchesAddAddition: defineChannel({
+    name: 'batches:add-addition',
+    request: z.object({ batchId: z.string().min(1), addition: additionInputSchema }),
+    response: z.object({ full: batchFullDtoSchema.nullable() })
+  }),
+  batchesUpdateAddition: defineChannel({
+    name: 'batches:update-addition',
+    request: z.object({
+      rowId: z.string().min(1),
+      patch: z.object({
+        name: z.string().min(1).optional(),
+        kind: additionKindSchema.optional(),
+        doseAmount: z.number().positive().optional(),
+        doseUnit: z.string().min(1).optional(),
+        addedAtUtc: z.string().optional(),
+        notes: z.string().nullable().optional()
+      })
+    }),
+    response: z.object({ full: batchFullDtoSchema.nullable() })
+  }),
+  batchesDeleteAddition: defineChannel({
+    name: 'batches:delete-addition',
+    request: z.object({ rowId: z.string().min(1) }),
+    response: z.object({ ok: z.boolean() })
   }),
 
   operationsListByBatch: defineChannel({

@@ -1,9 +1,17 @@
 import { useState, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { InstrumentDto, InstrumentInput, InstrumentType, StrainDto, StrainInput } from '@shared/ipc/contracts'
-import { instrumentTypeSchema } from '@shared/ipc/contracts'
+import type {
+  BeverageType,
+  InstrumentDto,
+  InstrumentInput,
+  InstrumentType,
+  StrainDto,
+  StrainInput
+} from '@shared/ipc/contracts'
+import { beverageTypeSchema, instrumentTypeSchema } from '@shared/ipc/contracts'
 import { useCatalogsStore } from '../store/catalogs-store'
 import { toUtcIso } from '@shared/time/utc'
+import { Select } from '../ui/Select'
 import { describeError } from '../errors'
 
 type CatalogTab = 'instruments' | 'strains'
@@ -108,11 +116,14 @@ function InstrumentsTab(): ReactElement {
         </label>
         <label>
           {t('catalogs.field.type')}
-          <select name="type" defaultValue={editing?.type ?? 'refractometer-atc'}>
-            {instrumentTypeSchema.options.map((value) => (
-              <option key={value} value={value}>{t(`catalogs.type.${value}`)}</option>
-            ))}
-          </select>
+          <Select
+            name="type"
+            defaultValue={editing?.type ?? 'refractometer-atc'}
+            options={instrumentTypeSchema.options.map((value) => ({
+              value,
+              label: t(`catalogs.type.${value}`)
+            }))}
+          />
         </label>
         <label>
           {t('catalogs.field.wcf')}
@@ -254,6 +265,13 @@ function StrainsTab(): ReactElement {
 
   const [editing, setEditing] = useState<StrainDto | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [typeFilter, setTypeFilter] = useState<BeverageType | 'all'>('all')
+
+  const mine = strains.filter((s) => !s.isBuiltin)
+  const builtin = strains.filter((s) => s.isBuiltin)
+  const shownMine = typeFilter === 'all' ? mine : mine.filter((s) => s.beverageType === typeFilter)
+  const shownBuiltin =
+    typeFilter === 'all' ? builtin : builtin.filter((s) => s.beverageType === typeFilter)
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -276,7 +294,8 @@ function StrainsTab(): ReactElement {
       tempMinC,
       tempMaxC,
       alcoholTolerancePct: num('alcoholTolerancePct'),
-      notes: String(formData.get('notes') ?? '').trim() || null
+      notes: String(formData.get('notes') ?? '').trim() || null,
+      beverageType: formData.get('beverageType') as BeverageType
     }
     try {
       if (editing) {
@@ -291,13 +310,50 @@ function StrainsTab(): ReactElement {
     }
   }
 
+  const strainMeta = (strain: StrainDto): string => {
+    const parts: string[] = [t(`beverageType.${strain.beverageType}`)]
+    if (strain.tempMinC !== null && strain.tempMaxC !== null) {
+      parts.push(`${strain.tempMinC}–${strain.tempMaxC} °C`)
+    }
+    if (strain.alcoholTolerancePct !== null) {
+      parts.push(t('catalogs.list.tolerance', { value: strain.alcoholTolerancePct }))
+    }
+    return parts.join(', ')
+  }
+
   return (
     <div className="catalog">
+      <label className="inline-field">
+        {t('catalogs.field.beverageType')}
+        <Select
+          value={typeFilter}
+          onChange={(value) => setTypeFilter(value as BeverageType | 'all')}
+          options={[
+            { value: 'all', label: t('catalogs.filter.all') },
+            ...beverageTypeSchema.options.map((type) => ({
+              value: type,
+              label: t(`beverageType.${type}`)
+            }))
+          ]}
+        />
+      </label>
+
       <form className="form-grid" onSubmit={(e) => void submit(e)}>
         <h3>{editing ? t('catalogs.form.editStrain') : t('catalogs.form.newStrain')}</h3>
         <label>
           {t('catalogs.field.strainName')}
           <input name="name" required defaultValue={editing?.name ?? ''} />
+        </label>
+        <label>
+          {t('catalogs.field.beverageType')}
+          <Select
+            name="beverageType"
+            defaultValue={editing?.beverageType ?? 'wine-red'}
+            options={beverageTypeSchema.options.map((type) => ({
+              value: type,
+              label: t(`beverageType.${type}`)
+            }))}
+          />
         </label>
         <label>
           {t('catalogs.field.producer')}
@@ -326,14 +382,14 @@ function StrainsTab(): ReactElement {
         </div>
       </form>
 
+      <h3>{t('catalogs.group.mine')}</h3>
       <ul className="item-list">
-        {strains.map((strain) => (
+        {shownMine.map((strain) => (
           <li key={strain.id}>
             <div>
               <strong>{strain.name}</strong>
               {strain.producer ? ` — ${strain.producer}` : ''}
-              {strain.tempMinC !== null && strain.tempMaxC !== null ? `, ${strain.tempMinC}–${strain.tempMaxC} °C` : ''}
-              {strain.alcoholTolerancePct !== null ? `, ${t('catalogs.list.tolerance', { value: strain.alcoholTolerancePct })}` : ''}
+              , {strainMeta(strain)}
             </div>
             <div className="item-actions">
               <button type="button" onClick={() => setEditing(strain)}>{t('common.edit')}</button>
@@ -341,7 +397,22 @@ function StrainsTab(): ReactElement {
             </div>
           </li>
         ))}
-        {strains.length === 0 ? <li className="muted">{t('catalogs.list.emptyStrains')}</li> : null}
+        {shownMine.length === 0 ? <li className="muted">{t('catalogs.list.emptyStrains')}</li> : null}
+      </ul>
+
+      <h3>{t('catalogs.group.builtin')}</h3>
+      <ul className="item-list">
+        {shownBuiltin.map((strain) => (
+          <li key={strain.id}>
+            <div>
+              <strong>{strain.name}</strong>
+              {strain.producer ? ` — ${strain.producer}` : ''}
+              , {strainMeta(strain)}
+            </div>
+            <div className="item-actions muted">{t('catalogs.readonly')}</div>
+          </li>
+        ))}
+        {shownBuiltin.length === 0 ? <li className="muted">{t('composition.strainNoMatches')}</li> : null}
       </ul>
     </div>
   )

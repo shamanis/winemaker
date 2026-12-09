@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   batchCreateSchema,
+  beverageTypeSchema,
   channels,
   gravityRawSchema,
   instrumentInputSchema,
   ipcEnvelopeSchema,
   settingsSchema,
-  strainInputSchema
+  strainInputSchema,
+  sweetnessProfileSchema
 } from '../src/shared/ipc/contracts'
 
 describe('zod-схемы доменов (add-catalogs-and-batches)', () => {
@@ -23,10 +25,28 @@ describe('zod-схемы доменов (add-catalogs-and-batches)', () => {
     expect(instrumentInputSchema.safeParse({ name: 'X', type: 'microscope' }).success).toBe(false)
   })
 
-  it('штамм: nullable-поля опциональны', () => {
-    const ok = strainInputSchema.safeParse({ name: 'EC-1118', producer: 'Lallemand' })
+  it('штамм: nullable-поля опциональны, тип напитка обязателен', () => {
+    const ok = strainInputSchema.safeParse({ name: 'EC-1118', producer: 'Lallemand', beverageType: 'wine-red' })
     expect(ok.success).toBe(true)
     expect(strainInputSchema.safeParse({ name: '' }).success).toBe(false)
+    expect(strainInputSchema.safeParse({ name: 'X', beverageType: 'wine-red' }).success).toBe(true)
+    expect(strainInputSchema.safeParse({ name: 'X' }).success).toBe(false)
+  })
+
+  it('тип напитка: все шесть значений принимаются, пустая строка и неизвестное — нет', () => {
+    for (const type of ['wine-white', 'wine-red', 'cider', 'mead', 'berry-fruit', 'other']) {
+      expect(beverageTypeSchema.safeParse(type).success).toBe(true)
+    }
+    expect(beverageTypeSchema.safeParse('').success).toBe(false)
+    expect(beverageTypeSchema.safeParse('wine').success).toBe(false)
+  })
+
+  it('профиль сладости: четыре значения, пустая строка и неизвестное — нет', () => {
+    for (const profile of ['dry', 'semi-dry', 'semi-sweet', 'sweet']) {
+      expect(sweetnessProfileSchema.safeParse(profile).success).toBe(true)
+    }
+    expect(sweetnessProfileSchema.safeParse('').success).toBe(false)
+    expect(sweetnessProfileSchema.safeParse('semi').success).toBe(false)
   })
 
   it('плотность старта: физические диапазоны (Brix 0–80, SG 0.9–1.2)', () => {
@@ -36,10 +56,11 @@ describe('zod-схемы доменов (add-catalogs-and-batches)', () => {
     expect(gravityRawSchema.safeParse({ value: 0.5, unit: 'sg' }).success).toBe(false)
   })
 
-  it('создание партии: без дрожжей/добавок допустимо, без сырья — нет', () => {
+  it('создание партии: тип обязателен, без дрожжей/добавок допустимо, без сырья — нет', () => {
     const ok = batchCreateSchema.safeParse({
       title: 'Изабелла',
       rawMaterial: 'Виноград',
+      beverageType: 'wine-red',
       startDateUtc: '2026-11-25T10:00:00.000Z',
       startParams: { gravity: { raw: { value: 22, unit: 'brix' } } },
       yeast: [],
@@ -50,12 +71,23 @@ describe('zod-схемы доменов (add-catalogs-and-batches)', () => {
     const bad = batchCreateSchema.safeParse({
       title: '',
       rawMaterial: 'Виноград',
+      beverageType: 'wine-red',
       startDateUtc: '2026-11-25T10:00:00.000Z',
       startParams: { gravity: { raw: { value: 22, unit: 'brix' } } },
       yeast: [],
       additions: []
     })
     expect(bad.success).toBe(false)
+
+    const noType = batchCreateSchema.safeParse({
+      title: 'Изабелла',
+      rawMaterial: 'Виноград',
+      startDateUtc: '2026-11-25T10:00:00.000Z',
+      startParams: { gravity: { raw: { value: 22, unit: 'brix' } } },
+      yeast: [],
+      additions: []
+    })
+    expect(noType.success).toBe(false)
   })
 
   it('смена статуса: только валидные значения enum', () => {

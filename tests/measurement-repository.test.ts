@@ -62,6 +62,7 @@ function setup(handle: DatabaseHandle) {
 const BATCH_INPUT = {
   title: 'Изабелла',
   rawMaterial: 'Виноград',
+  beverageType: 'wine-red' as const,
   startDateUtc: '2026-11-25T10:00:00.000Z',
   startParams: { gravity: { raw: { value: 22, unit: 'brix' as const, instrumentId: null } } },
   yeast: [],

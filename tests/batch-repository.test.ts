@@ -4,6 +4,7 @@ import { createDatabase, type DatabaseHandle } from '../src/main/db/database'
 import { applyMigrations } from '../src/main/db/migrate'
 import { InstrumentRepository, YeastStrainRepository } from '../src/main/catalogs/repositories'
 import { BatchRepository } from '../src/main/batches/repository'
+import { AppError } from '../src/shared/ipc/errors'
 import { brixToSg, invertBrixToSg } from '../src/shared/calculations/density'
 
 const MIGRATIONS_FOLDER = resolve(__dirname, '..', 'drizzle')
@@ -29,7 +30,8 @@ function makeRepo(handle: DatabaseHandle) {
 const BASE_INPUT = {
   title: 'Изабелла 2026',
   rawMaterial: 'Виноград Изабелла',
-  style: 'полусухое красное',
+  beverageType: 'wine-red' as const,
+  sweetnessProfile: 'semi-dry' as const,
   volumeLiters: 20,
   startDateUtc: '2026-11-25T10:00:00.000Z',
   startParams: {
@@ -55,6 +57,7 @@ describe('BatchRepository', () => {
     const { batch, strains } = makeRepo(handle)
     const strain = strains.create({
       name: 'Lalvin EC-1118',
+        beverageType: 'wine-red' as const,
       producer: 'Lallemand',
       tempMinC: null,
       tempMaxC: null,
@@ -205,6 +208,7 @@ describe('BatchRepository', () => {
     const { batch, strains } = makeRepo(handle)
     const strain = strains.create({
       name: 'EC-1118',
+        beverageType: 'wine-red' as const,
       producer: 'Lallemand',
       tempMinC: null,
       tempMaxC: null,
@@ -224,5 +228,115 @@ describe('BatchRepository', () => {
     expect(full?.yeast).toHaveLength(1)
     expect(full?.yeast[0]?.strainId).toBeNull()
     expect(full?.yeast[0]?.strainName).toBe('EC-1118')
+  })
+})
+
+describe('BatchRepository: тип напитка, цели и построчные правки (design D7, D11, D13, D14)', () => {
+  function seedBatchWithStrain(handle: DatabaseHandle) {
+    const { batch, strains } = makeRepo(handle)
+    const strain = strains.create({
+      name: 'EC-1118',
+      producer: 'Lalvin',
+      tempMinC: 10,
+      tempMaxC: 30,
+      alcoholTolerancePct: 18,
+      notes: null,
+      beverageType: 'wine-red'
+    })
+    const full = batch.create({
+      ...BASE_INPUT,
+      yeast: [{ strainId: strain.id, doseAmount: 5, doseUnit: 'g', addedAtUtc: '2026-11-25T10:05:00.000Z' }]
+    })
+    return { batch, strains, strain, full }
+  }
+
+  it('профиль сладости отвергается у не винной партии', () => {
+    const handle = openMemory()
+    const { batch } = makeRepo(handle)
+    let thrown: unknown
+    try {
+      batch.create({ ...BASE_INPUT, beverageType: 'cider', sweetnessProfile: 'dry' })
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown).toBeInstanceOf(AppError)
+    expect((thrown as AppError).key).toBe('errors.profileWineOnly')
+  })
+
+  it('внесение дрожжей добавляет строку со снимком характеристик штамма', () => {
+    const handle = openMemory()
+    const { batch, full } = seedBatchWithStrain(handle)
+    expect(full.yeast[0]?.strainType).toBe('wine-red')
+    expect(full.yeast[0]?.tempMinC).toBe(10)
+    expect(full.yeast[0]?.tempMaxC).toBe(30)
+    expect(full.yeast[0]?.alcoholTolerancePct).toBe(18)
+
+    void batch
+  })
+
+  it('после удаления штамма из справочника снимок в записи партии остаётся', () => {
+    const handle = openMemory()
+    const { batch, strains } = seedBatchWithStrain(handle)
+    strains.delete((batch.get(batch.listActive()[0]!.id)!.yeast[0]!.strainId)!)
+    const full = batch.get(batch.listActive()[0]!.id)
+    expect(full?.yeast[0]?.strainId).toBeNull()
+    expect(full?.yeast[0]?.strainType).toBe('wine-red')
+    expect(full?.yeast[0]?.tempMaxC).toBe(30)
+  })
+
+  it('правка и удаление строки дрожжей работают по идентификатору', () => {
+    const handle = openMemory()
+    const { batch } = seedBatchWithStrain(handle)
+    const id = batch.listActive()[0]!.id
+    const rowId = batch.get(id)!.yeast[0]!.id
+
+    const afterUpdate = batch.updateYeastRow(rowId, { doseAmount: 12 })
+    expect(afterUpdate?.yeast[0]?.doseAmount).toBe(12)
+
+    expect(batch.deleteYeastRow(rowId)).toBe(true)
+    expect(batch.get(id)?.yeast).toHaveLength(0)
+    expect(batch.deleteYeastRow(rowId)).toBe(false)
+  })
+
+  it('правка и удаление строки добавки работают по идентификатору', () => {
+    const handle = openMemory()
+    const { batch } = makeRepo(handle)
+    const created = batch.create({ ...BASE_INPUT, additions: [] })
+    const id = created.batch.id
+    const full = batch.addAdditionRow(id, {
+      name: 'Подкормка',
+      kind: 'nutrient',
+      doseAmount: 2,
+      doseUnit: 'g',
+      addedAtUtc: '2026-11-26T10:00:00.000Z',
+      notes: null
+    })
+    const rowId = full!.additions[0]!.id
+    const afterUpdate = batch.updateAdditionRow(rowId, { doseAmount: 4, notes: 'вторая' })
+    expect(afterUpdate?.additions[0]?.doseAmount).toBe(4)
+    expect(batch.deleteAdditionRow(rowId)).toBe(true)
+    expect(batch.get(id)?.additions).toHaveLength(0)
+  })
+
+  it('правка архивной партии отклоняется, тип и цели сохраняются при правке карточки', () => {
+    const handle = openMemory()
+    const { batch } = seedBatchWithStrain(handle)
+    const id = batch.listActive()[0]!.id
+    batch.archive(id, { abvPct: 13 })
+
+    let thrown: unknown
+    try {
+      batch.update(id, { title: 'новое' })
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown).toBeInstanceOf(AppError)
+    expect((thrown as AppError).key).toBe('errors.batchArchived')
+
+    // Активная партия: смена типа и целей
+    const active = batch.create({ ...BASE_INPUT, additions: [] })
+    const updated = batch.update(active.batch.id, { beverageType: 'cider', targetAbvPct: 6, sweetnessProfile: null })
+    expect(updated?.batch.beverageType).toBe('cider')
+    expect(updated?.batch.targetAbvPct).toBe(6)
   })
 })

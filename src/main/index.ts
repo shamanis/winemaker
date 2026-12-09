@@ -6,6 +6,7 @@ import { applyMigrations } from './db/migrate'
 import { BackupScheduler, backupNow, rotateBackups } from './db/backup'
 import { AppStateRepository } from './app-state/repository'
 import { InstrumentRepository, YeastStrainRepository } from './catalogs/repositories'
+import { seedBuiltinStrains } from './catalogs/builtin-strains'
 import { BatchRepository } from './batches/repository'
 import { MeasurementRepository } from './measurements/repository'
 import { createResolveContextProvider } from './measurements/context'
@@ -118,6 +119,9 @@ async function main(): Promise<void> {
     mainT
   )
   const operations = new OperationRepository(dbHandle.db, markDirty)
+
+  // Встроенный справочник штаммов: upsert по `id` после миграций (design D5).
+  seedBuiltinStrains(dbHandle.db, markDirty)
 
   utility = spawnUtilityUtility(utilityModulePath())
 
