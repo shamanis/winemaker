@@ -11,7 +11,7 @@ const BASE = {
 }
 
 describe('zod-схемы замеров', () => {
-  it('density без прибора отклонён (спека 2.2)', () => {
+  it('density без прибора отклонён (спека measurements)', () => {
     const r = measurementCreateSchema.safeParse({
       ...BASE,
       kind: 'density',

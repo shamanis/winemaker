@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { GLOSSARY_ORDER, FORMULA_IDS } from '../help/glossary'
 
 /**
- * Экран «Справка» (спека glossary): глоссарий + формулы из vision,
- * доступ без выхода из приложения (6.4.3). Тексты и записи формул —
+ * Экран «Справка» (спека glossary): глоссарий + формулы,
+ * доступ без выхода из приложения. Тексты и записи формул —
  * из каталога переводов.
  */
 export function GlossaryScreen(): ReactElement {

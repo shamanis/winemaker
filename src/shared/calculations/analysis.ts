@@ -3,8 +3,8 @@ import { novotny } from './novotny'
 import type { TranslateFn } from '../i18n/create-i18n'
 
 /**
- * Аналитика брожения (vision «Специфика предметной области», формула Hall).
- * Все расчёты — только по скорректированным значениям в SG (спека 2.10/4.5).
+ * Аналитика брожения (спека fermentation-calculations, формула Hall).
+ * Все расчёты — только по скорректированным значениям в SG.
  * Сообщения нестандартных исходов — машинные reason-коды (design D8);
  * текст подставляет каталог переводов на стороне показа.
  */
@@ -148,7 +148,7 @@ function eta(last: ForecastPoint, slope: number, targetSg: number): string {
 }
 
 /**
- * Прогноз завершения активного брожения — диапазоном (спека 6.3.6).
+ * Прогноз завершения активного брожения — диапазоном (спека fermentation-calculations).
  * Два наклона линейной регрессии (всё окно и последние три точки) дают
  * два ETA достижения целевой плотности; диапазон = [min, max + сутки].
  */
@@ -178,9 +178,9 @@ export function forecastCompletion(
   return { kind: 'range', fromUtc: from, toUtc: to, targetSg }
 }
 
-/* ── Форматтеры (спеки 6.3.1, 6.3.2; локализация единиц — design D8) ── */
+/* ── Форматтеры (спека fermentation-calculations; локализация единиц — design D8) ── */
 
-/** Крепость — всегда с единицей (6.3.2), обозначение из каталога: «% об.» / «% ABV». */
+/** Крепость — всегда с единицей, обозначение из каталога: «% об.» / «% ABV». */
 export function formatAbv(abv: number | null | undefined, t: TranslateFn): string {
   if (abv == null || !Number.isFinite(abv)) return '—'
   return t('format.abv', { value: abv })

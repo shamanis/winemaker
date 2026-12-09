@@ -72,7 +72,7 @@ describe('BatchRepository', () => {
     expect(full.batch.status).toBe('fermenting')
     const params = full.batch.startParams as { gravity: { raw: unknown; ogSg: number } }
     expect(params.gravity.raw).toEqual({ value: 22, unit: 'brix', instrumentId: null })
-    // 22 Bx -> ~1.092 SG (формула из vision)
+    // 22 Bx -> ~1.092 SG (перевод Brix → SG)
     expect(params.gravity.ogSg).toBeGreaterThan(1.0915)
     expect(params.gravity.ogSg).toBeLessThan(1.0925)
     // имя/производитель резолвит сервер по strainId, а не принимает от клиента

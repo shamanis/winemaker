@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING**: on migration, all existing batches and own strains get the type "red wine".
 - The current ABV is a single number everywhere — the batch list now matches the batch card: the Novotný model for refractometer measurements, Hall otherwise.
 
+### Removed
+
+- Design notes `docs/vision.md` and `docs/refractometer.md`. The functional requirements and formulas are captured by the OpenSpec specs and the in-app help, and code comments now point to the specs. Sections of the vision without a spec counterpart — the out-of-scope list, deferred candidates, boundary principles, the architecture checklist and the success criteria — remain in the git history (`git show main:docs/vision.md`).
+
 ## [0.2.0] — 2026-11-27
 
 ### Added

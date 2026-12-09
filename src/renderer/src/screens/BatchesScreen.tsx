@@ -92,7 +92,7 @@ export function BatchesScreen(): ReactElement {
 
   const [creating, setCreating] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
-  /** Партия для быстрого ввода замера со списка (≤3 действий, спека 6.1.1). */
+  /** Партия для быстрого ввода замера со списка (≤3 действий, спека measurements). */
   const [quickMeasureBatchId, setQuickMeasureBatchId] = useState<string | null>(null)
 
   useEffect(() => {

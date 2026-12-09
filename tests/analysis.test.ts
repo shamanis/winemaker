@@ -18,7 +18,7 @@ import { createI18n, type TranslateFn } from '../src/shared/i18n/create-i18n'
 
 const ruT: TranslateFn = createI18n('ru').t
 const enT: TranslateFn = createI18n('en').t
-describe('hallAbv (формула Hall из vision)', () => {
+describe('hallAbv (формула Hall, спека fermentation-calculations)', () => {
   it('контрольный пример OG=1.092, FG=0.998', () => {
     const expected =
       ((76.08 * (1.092 - 0.998)) / (1.775 - 1.092)) * (0.998 / 0.794)
@@ -90,7 +90,7 @@ describe('степень сбраживания и остаточный саха
   })
 })
 
-describe('forecastCompletion (прогноз-диапазон, спека 6.3.6)', () => {
+describe('forecastCompletion (прогноз-диапазон, спека fermentation-calculations)', () => {
   const day = (n: number, hh = 12): string =>
     `2026-11-2${n}T${hh}:00:00.000Z`
 

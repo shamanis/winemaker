@@ -50,7 +50,7 @@ export const instrumentInputSchema = z.object({
   wcf: z.number().positive().nullable().optional(),
   /** Смещение показаний ареометра, °Bx (ареометры пользователя показывают Brix). */
   calibrationOffsetBx: z.number().min(-5).max(5).nullable().optional(),
-  /** Калибровочная температура ареометра T_кал, °C (vision, дефолт 20). */
+  /** Калибровочная температура ареометра T_кал, °C (дефолт 20). */
   calibrationTempC: z.number().min(0).max(30).nullable().optional()
 })
 export type InstrumentInput = z.infer<typeof instrumentInputSchema>
@@ -386,7 +386,7 @@ const measurementBaseSchema = z.object({
 
 export const measurementCreateSchema = measurementBaseSchema.superRefine((input, issues) => {
     if (input.kind === 'density') {
-      // Спека 2.2: у замера плотности обязан быть прибор.
+      // Спека measurements: у замера плотности обязан быть прибор.
       if (!input.instrumentId) {
         issues.addIssue({
           code: 'custom',

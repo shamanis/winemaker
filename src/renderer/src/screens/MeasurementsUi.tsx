@@ -54,7 +54,7 @@ function buildContext(batch: BatchDto, instrumentId: string | null): PipelineCon
 
 /**
  * Диалог ввода/правки замера. В режиме создания остаётся открытым после
- * сохранения — пакетный ввод (спека 6.1.7); Enter сохраняет (6.1.1).
+ * сохранения — пакетный ввод (спека measurements); Enter сохраняет.
  */
 export function MeasurementDialog(props: {
   batch: BatchDto
@@ -95,7 +95,7 @@ export function MeasurementDialog(props: {
   const [defaultsApplied, setDefaultsApplied] = useState(false)
   const valueRef = useRef<HTMLInputElement | null>(null)
 
-  // Дефолты из последнего замера партии (спека 6.1.4) — в том числе когда
+  // Дефолты из последнего замера партии (спека measurements) — в том числе когда
   // диалог открыт прямо из списка, а не из карточки.
   useEffect(() => {
     void loadFor(batch.id)

@@ -25,7 +25,7 @@ export const instruments = sqliteTable('instruments', {
   wcf: real('wcf'),
   /** Смещение показаний ареометра, °Bx (ареометры пользователя показывают Brix). */
   calibrationOffsetBx: real('calibration_offset_bx'),
-  /** Калибровочная температура прибора T_кал, °C (vision; по умолчанию 20). */
+  /** Калибровочная температура прибора T_кал, °C (по умолчанию 20). */
   calibrationTempC: real('calibration_temp_c'),
   /** Калибровочная пара «рефрактометр — ареометр» + вычисленный WCF. */
   calibrationPair: text('calibration_pair', { mode: 'json' }),
@@ -168,7 +168,7 @@ export const measurements = sqliteTable('measurements', {
   unit: text('unit').notNull(),
   /** Температура сусла в момент замера, °C. */
   tempC: real('temp_c'),
-  /** Каноническое значение для всех расчётов (спека 2.10). */
+  /** Каноническое значение для всех расчётов (спека measurement-correction). */
   correctedSg: real('corrected_sg'),
   correctedBrix: real('corrected_brix'),
   /** Полный след пересчёта: шаги [{type, input, output, note}] + warnings. */
@@ -182,7 +182,7 @@ export const measurements = sqliteTable('measurements', {
 export type MeasurementRow = typeof measurements.$inferSelect
 export type NewMeasurementRow = typeof measurements.$inferInsert
 
-/** Аудит правок замера: снапшот до правки/удаления (спека 6.1.6). */
+/** Аудит правок замера: снапшот до правки/удаления (спека measurements). */
 export const measurementRevisions = sqliteTable('measurement_revisions', {
   id: text('id').primaryKey(),
   batchId: text('batch_id')
