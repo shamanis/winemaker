@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactElement } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ArrowRight, CirclePlus, EllipsisVertical, Pencil, StickyNotePlus, TriangleAlert } from 'lucide-react'
 import type {
   BatchDto,
   BatchFullDto,
@@ -21,8 +22,7 @@ import {
   formatAbv,
   formatDensity,
   MIN_POINTS,
-  residualSugar,
-  sweetnessCategory
+  residualSugar
 } from '@shared/calculations/analysis'
 import {
   abvScale,
@@ -60,7 +60,7 @@ import {
   CompositionDialog,
   type YeastRow,
   type AdditionRow
-} from '../ui/composition'
+} from '@/components/composition'
 import { api } from '../api'
 import { describeError } from '../errors'
 import {
@@ -68,11 +68,51 @@ import {
   MeasurementDialog,
   MeasurementDetailModal
 } from './MeasurementsUi'
-import { DensityChart } from './DensityChart'
+import { BatchChart } from '@/components/batch-chart'
 import { JournalSection } from './JournalSection'
-import { Select } from '../ui/Select'
-import { Term } from '../ui/Term'
-import { Modal } from '../ui/Modal'
+import { MetricBar } from '@/components/metric-bar'
+import { TargetTile } from '@/components/target-tile'
+import { StatusStepper } from '@/components/status-stepper'
+import { SugarScale } from '@/components/sugar-scale'
+import { Term } from '@/components/term'
+import { BeverageIconBadge } from '@/components/beverage-icon'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Progress } from '@/components/ui/progress'
 
 /**
  * Экран партий (спека batch-management): список активных и архивных,
@@ -115,7 +155,7 @@ export function BatchesScreen(): ReactElement {
   ) : null
 
   if (!loaded) {
-    return <section className="screen"><p className="muted">{t('batches.loading')}</p></section>
+    return <section className="flex w-full flex-1 flex-col"><p className="text-muted-foreground">{t('batches.loading')}</p></section>
   }
 
   if (selected) {
@@ -131,27 +171,19 @@ export function BatchesScreen(): ReactElement {
     )
   }
 
-  if (creating) {
-    return <BatchCreateForm onDone={() => setCreating(false)} onCancel={() => setCreating(false)} />
-  }
-
   const quickMeasureBatch = quickMeasureBatchId
     ? [...active, ...archived].find((b) => b.id === quickMeasureBatchId) ?? null
     : null
 
   return (
-    <section className="screen">
-      <div className="screen-header">
-        <h2>{t('batches.title')}</h2>
-        <button
-          type="button"
-          className="btn-fab"
-          title={t('batches.newBatch')}
-          aria-label={t('batches.newBatch')}
-          onClick={() => setCreating(true)}
-        >
-          +
-        </button>
+    <section className="flex w-full flex-1 flex-col">
+      <h2 className="m-0 text-xl font-semibold">{t('batches.title')}</h2>
+      {/* Кнопка добавления — единый стиль со справочниками: под заголовком (design D21) */}
+      <div className="mb-4 mt-3">
+        <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
+          <CirclePlus data-icon="inline-start" />
+          {t('batches.newBatch')}
+        </Button>
       </div>
 
       {active.length > 0 ? (
@@ -162,21 +194,26 @@ export function BatchesScreen(): ReactElement {
           onMeasure={(id) => setQuickMeasureBatchId(id)}
         />
       ) : (
-        /* Нет партий: приглашение по центру области (ui-shell 7.2.1) */
-        <div className="empty-screen">
-          <div className="empty-card">
-            <h2>{t('batches.empty.title')}</h2>
-            <p>
-              {t('batches.empty.text')}
-            </p>
-            <button type="button" onClick={() => setCreating(true)}>{t('batches.newBatch')}</button>
-          </div>
+        /* Нет партий: приглашение по центру области (спека ui-shell) */
+        <div className="flex min-h-[50vh] flex-1 items-center justify-center">
+          <Empty className="max-w-[26rem]">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <CirclePlus />
+              </EmptyMedia>
+              <EmptyTitle className="text-xl">{t('batches.empty.title')}</EmptyTitle>
+              <EmptyDescription>{t('batches.empty.text')}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button onClick={() => setCreating(true)}>{t('batches.newBatch')}</Button>
+            </EmptyContent>
+          </Empty>
         </div>
       )}
 
       {archived.length > 0 ? (
         <>
-          <h3>{t('batches.archive')}</h3>
+          <h3 className="mt-4 mb-2 text-base font-semibold">{t('batches.archive')}</h3>
           <BatchTable
             batches={archived}
             archived
@@ -194,11 +231,15 @@ export function BatchesScreen(): ReactElement {
           onClose={() => setQuickMeasureBatchId(null)}
         />
       ) : null}
+
+      {creating ? (
+        <BatchCreateDialog onDone={() => setCreating(false)} onCancel={() => setCreating(false)} />
+      ) : null}
     </section>
   )
 }
 
-/** Таблица партий: Название, Тип, Статус, Дата, Сырьё, OG, Крепость, Сбраживание, Сахар, Действия. */
+/** Таблица партий: Название (+тип), Статус, Дата, Сырьё, группа «Параметры процесса» (OG, FG, Крепость, Сбраживание, Сахар), Действия (design D17). */
 function BatchTable(props: {
   batches: BatchDto[]
   archived: boolean
@@ -207,24 +248,30 @@ function BatchTable(props: {
 }): ReactElement {
   const { t } = useTranslation()
   const { batches, archived, onOpen, onMeasure } = props
+  const paramHead = 'bg-muted/40'
   return (
-    <div className="btable-wrap">
-      <table className="btable">
-        <thead>
-          <tr>
-            <th>{t('batches.columns.name')}</th>
-            <th>{t('batches.columns.beverageType')}</th>
-            <th>{t('batches.columns.status')}</th>
-            <th>{t('batches.columns.createdAt')}</th>
-            <th>{t('batches.columns.rawMaterial')}</th>
-            <th>{t('batches.columns.og')}</th>
-            <th>{t('batches.columns.abv')}</th>
-            <th>{t('batches.columns.attenuation')}</th>
-            <th>{t('batches.columns.residualSugar')}</th>
-            <th className="actions">{t('batches.columns.actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
+    <div className="w-full overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead rowSpan={2}>{t('batches.columns.name')}</TableHead>
+            <TableHead rowSpan={2}>{t('batches.columns.status')}</TableHead>
+            <TableHead rowSpan={2}>{t('batches.columns.createdAt')}</TableHead>
+            <TableHead rowSpan={2}>{t('batches.columns.rawMaterial')}</TableHead>
+            <TableHead colSpan={5} className={`text-center ${paramHead}`}>
+              {t('batches.columns.processParams')}
+            </TableHead>
+            <TableHead rowSpan={2} />
+          </TableRow>
+          <TableRow>
+            <TableHead className={`${paramHead} text-right`}>{t('batches.columns.og')}</TableHead>
+            <TableHead className={`${paramHead} text-right`}>{t('batches.columns.fg')}</TableHead>
+            <TableHead className={`${paramHead} text-right`}>{t('batches.columns.abv')}</TableHead>
+            <TableHead className={`${paramHead} text-center`}>{t('batches.columns.attenuation')}</TableHead>
+            <TableHead className={`${paramHead} text-right`}>{t('batches.columns.residualSugar')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {batches.map((batch) => (
             <BatchTableRow
               key={batch.id}
@@ -234,8 +281,32 @@ function BatchTable(props: {
               onMeasure={onMeasure}
             />
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+/**
+ * Ячейка плотности для таблицы (design D18): рабочая единица из настроек —
+ * основной текст, другая единица в скобках — приглушённым. Обе пересчитываются
+ * из канонического SG, поэтому меняются вместе с настройкой (спека ui-shell:
+ * плотность всегда в обеих единицах).
+ */
+function DensityCell(props: { sg: number | null | undefined; unit: 'sg' | 'brix' }): ReactElement {
+  if (props.sg == null || !Number.isFinite(props.sg)) return <>{'—'}</>
+  const main =
+    props.unit === 'brix'
+      ? `${invertBrixToSg(props.sg).toFixed(1)} °Bx`
+      : `${props.sg.toFixed(4)} SG`
+  const other =
+    props.unit === 'brix'
+      ? `${props.sg.toFixed(4)} SG`
+      : `${invertBrixToSg(props.sg).toFixed(1)} °Bx`
+  return (
+    <div className="flex flex-col">
+      <span>{main}</span>
+      <span className="text-muted-foreground">{other}</span>
     </div>
   )
 }
@@ -287,43 +358,109 @@ function BatchTableRow(props: {
     })
   }, [archived, batch, strains, list, instruments])
 
+  const paramCell = 'bg-muted/40 text-right tabular-nums'
+
   return (
-    <tr>
-      <td>
-        <strong>{batch.title}</strong>
-        {warnings.length > 0 ? (
-          <span className="warning-badge" title={warningText(warnings, t).join('\n')} aria-label={t('batches.badge.warnings')}>
-            ⚠
-          </span>
-        ) : null}
-      </td>
-      <td>{t(`beverageType.${batch.beverageType}`)}</td>
-      <td><span className={`chip chip-${batch.status}`}>{t(`batches.status.${batch.status}`)}</span></td>
-      <td className="num">{batch.startDateUtc.slice(0, 10)}</td>
-      <td>{batch.rawMaterial}</td>
-      <td className="num">{formatDensity(ogSg, unit)}</td>
-      <td className="num">{formatAbv(abv, t)}</td>
-      <td className="num">{attenuation != null ? `${attenuation.toFixed(1)} %` : '—'}</td>
-      <td className="num">{sugar != null ? t('format.gPerL', { value: sugar.toFixed(0) }) : '—'}</td>
-      <td className="actions">
-        {!archived ? (
-          <button
-            type="button"
-            title={t('batches.quickMeasure')}
-            onClick={() => onMeasure(batch.id)}
-          >
-            {t('batches.quickMeasureBtn')}
-          </button>
-        ) : null}
-        <button type="button" title={t('batches.open')} onClick={() => onOpen(batch.id)}>
-          {t('batches.openBtn')}
-        </button>
-      </td>
-    </tr>
+    <TableRow>
+      <TableCell>
+        <div className="flex items-center gap-2">
+          <BeverageIconBadge type={batch.beverageType} />
+          {/* Название — основной текст, тип под ним приглушённым (design D16) */}
+          <div className="flex min-w-0 flex-col">
+            <span className="font-medium">
+              {batch.title}
+              {warnings.length > 0 ? (
+                <span
+                  className="ml-1 inline-flex align-[-2px]"
+                  title={warningText(warnings, t).join('\n')}
+                  aria-label={t('batches.badge.warnings')}
+                >
+                  <TriangleAlert className="size-4 text-destructive" />
+                </span>
+              ) : null}
+            </span>
+            <span className="text-muted-foreground">{t(`beverageType.${batch.beverageType}`)}</span>
+          </div>
+        </div>
+      </TableCell>
+      <TableCell>
+        <Badge variant={batch.status === 'archived' ? 'outline' : 'secondary'}>
+          {t(`batches.status.${batch.status}`)}
+        </Badge>
+      </TableCell>
+      <TableCell className="tabular-nums">{batch.startDateUtc.slice(0, 10)}</TableCell>
+      <TableCell>{batch.rawMaterial}</TableCell>
+      <TableCell className={paramCell}>
+        <DensityCell sg={ogSg} unit={unit} />
+      </TableCell>
+      <TableCell className={paramCell}>
+        <DensityCell sg={fg} unit={unit} />
+      </TableCell>
+      <TableCell className={paramCell}>{formatAbv(abv, t)}</TableCell>
+      <TableCell className={paramCell}>
+        {attenuation != null ? (
+          <Tooltip>
+            <TooltipTrigger render={<span className="flex w-full justify-center" />}>
+              {/* Полоса фиксированной ширины по центру ячейки; дорожка
+                  с рамкой на светлой подложке — остаток виден (design D18) */}
+              <Progress
+                value={attenuation}
+                className="w-24 [&_[data-slot=progress-track]]:h-2 [&_[data-slot=progress-track]]:border [&_[data-slot=progress-track]]:bg-background"
+                aria-label={`${attenuation.toFixed(1)} %`}
+              />
+            </TooltipTrigger>
+            <TooltipContent>{`${attenuation.toFixed(1)} %`}</TooltipContent>
+          </Tooltip>
+        ) : (
+          '—'
+        )}
+      </TableCell>
+      <TableCell className={paramCell}>{sugar != null ? t('format.gPerL', { value: sugar.toFixed(0) }) : '—'}</TableCell>
+      <TableCell>
+        {/* Иконные действия строки — контурные кнопки с тултипами (design D22) */}
+        <div className="flex gap-1.5">
+          {!archived ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={t('batches.quickMeasure')}
+                    title={t('batches.quickMeasure')}
+                    onClick={() => onMeasure(batch.id)}
+                  />
+                }
+              >
+                <StickyNotePlus />
+              </TooltipTrigger>
+              <TooltipContent>{t('batches.quickMeasure')}</TooltipContent>
+            </Tooltip>
+          ) : null}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={t('batches.openBtn')}
+                  title={t('batches.openBtn')}
+                  onClick={() => onOpen(batch.id)}
+                />
+              }
+            >
+              <ArrowRight />
+            </TooltipTrigger>
+            <TooltipContent>{t('batches.openBtn')}</TooltipContent>
+          </Tooltip>
+        </div>
+      </TableCell>
+    </TableRow>
   )
 }
 
-function BatchCreateForm(props: { onDone(): void; onCancel(): void }): ReactElement {
+/** Постановка партии — диалог (design D15): OG вычисляется при сохранении. */
+function BatchCreateDialog(props: { onDone(): void; onCancel(): void }): ReactElement {
   const { onDone, onCancel } = props
   const { t } = useTranslation()
   const instruments = useCatalogsStore((s) => s.instruments)
@@ -348,6 +485,30 @@ function BatchCreateForm(props: { onDone(): void; onCancel(): void }): ReactElem
     void initCatalogs()
     void initSettings()
   }, [initCatalogs, initSettings])
+
+  // items нужен SelectValue для подписи выбранного значения.
+  const beverageItems = beverageTypeSchema.options.map((type) => ({
+    value: type,
+    label: t(`beverageType.${type}`)
+  }))
+  const profileItems = [
+    { value: '', label: '—' },
+    ...sweetnessProfileSchema.options.map((profile) => ({
+      value: profile,
+      label: t(`sweetness.${profile}`)
+    }))
+  ]
+  const unitItems = [
+    { value: 'brix' as const, label: 'Brix' },
+    { value: 'sg' as const, label: 'SG' }
+  ]
+  const instrumentItems = [
+    { value: '', label: t('batches.create.noInstrument') },
+    ...instruments.map((i) => ({
+      value: i.id,
+      label: `${i.name} (${t(`catalogs.type.${i.type}`)})`
+    }))
+  ]
 
   const instrument = instruments.find((i) => i.id === instrumentId) ?? null
   const ogPreview = useMemo(() => {
@@ -470,71 +631,86 @@ function BatchCreateForm(props: { onDone(): void; onCancel(): void }): ReactElem
   }
 
   return (
-    <section className="screen">
-      <div className="screen-header">
-        <h2>{t('batches.create.title')}</h2>
-        <button type="button" onClick={onCancel}>{t('common.cancel')}</button>
-      </div>
-
-      <form className="form-grid" onSubmit={(e) => void submit(e)}>
-        <h3>{t('batches.create.card')}</h3>
-        <label>
-          {t('batches.create.field.title')}
-          <input name="title" required placeholder={t('batches.create.ph.title')} />
-        </label>
-        <label>
-          {t('batches.create.field.rawMaterial')}
-          <input name="rawMaterial" required placeholder={t('batches.create.ph.rawMaterial')} />
-        </label>
-        <label>
-          {t('batches.beverageType')}
+    <Dialog open onOpenChange={(open) => { if (!open) onCancel() }}>
+      {/* 32rem: с учётом внутренних отступов диалога содержимое = 30rem формы (design D15) */}
+      <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-[32rem]">
+        <DialogHeader>
+          <DialogTitle>{t('batches.create.title')}</DialogTitle>
+        </DialogHeader>
+        <form className="flex flex-col gap-2.5" onSubmit={(e) => void submit(e)}>
+        <h3 className="mt-2 text-base font-semibold">{t('batches.create.card')}</h3>
+        <Field>
+          <FieldLabel htmlFor="batch-title">{t('batches.create.field.title')}</FieldLabel>
+          <Input id="batch-title" name="title" required placeholder={t('batches.create.ph.title')} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="batch-raw-material">{t('batches.create.field.rawMaterial')}</FieldLabel>
+          <Input id="batch-raw-material" name="rawMaterial" required placeholder={t('batches.create.ph.rawMaterial')} />
+        </Field>
+        <Field>
+          <FieldLabel>{t('batches.beverageType')}</FieldLabel>
           <Select
+            items={beverageItems}
             value={beverageType}
-            onChange={(value) => setBeverageType(value as BeverageType)}
-            options={beverageTypeSchema.options.map((type) => ({
-              value: type,
-              label: t(`beverageType.${type}`)
-            }))}
-          />
-        </label>
+            onValueChange={(value) => {
+              if (value) setBeverageType(value as BeverageType)
+            }}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {beverageItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
         {isWineType ? (
-          <label>
-            {t('batches.profile')}
-            <Select
-              name="sweetnessProfile"
-              defaultValue=""
-              options={[
-                { value: '', label: '—' },
-                ...sweetnessProfileSchema.options.map((profile) => ({
-                  value: profile,
-                  label: t(`sweetness.${profile}`)
-                }))
-              ]}
-            />
-          </label>
+          <Field>
+            <FieldLabel htmlFor="batch-profile">{t('batches.profile')}</FieldLabel>
+            <Select name="sweetnessProfile" items={profileItems} defaultValue="">
+              <SelectTrigger id="batch-profile" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {profileItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
         ) : null}
-        <label>
-          {t('batches.targetAbv')}
-          <input name="targetAbvPct" type="number" step="0.1" min="0.1" max="25" />
-        </label>
-        <label>
-          {t('batches.create.field.volume')}
-          <input name="volumeLiters" type="number" step="0.1" min="0.1" />
-        </label>
-        <label>
-          {t('batches.create.field.startDate')}
-          <input
+        <Field>
+          <FieldLabel htmlFor="batch-target-abv">{t('batches.targetAbv')}</FieldLabel>
+          <Input id="batch-target-abv" name="targetAbvPct" type="number" step="0.1" min="0.1" max="25" />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="batch-volume">{t('batches.create.field.volume')}</FieldLabel>
+          <Input id="batch-volume" name="volumeLiters" type="number" step="0.1" min="0.1" />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="batch-start-date">{t('batches.create.field.startDate')}</FieldLabel>
+          <Input
+            id="batch-start-date"
             name="startDate"
             type="date"
             defaultValue={new Date().toISOString().slice(0, 10)}
           />
-        </label>
+        </Field>
 
-        <h3>{t('batches.create.section.startGravity')}</h3>
-        <div className="inline-fields">
-          <label>
-            {t('batches.create.field.reading')} ({unit === 'brix' ? '°Bx' : 'SG'})
-            <input
+        <h3 className="mt-2 text-base font-semibold">{t('batches.create.section.startGravity')}</h3>
+        <div className="flex flex-wrap gap-2.5">
+          <Field className="min-w-36 flex-1">
+            <FieldLabel htmlFor="batch-gravity">
+              {t('batches.create.field.reading')} ({unit === 'brix' ? '°Bx' : 'SG'})
+            </FieldLabel>
+            <Input
+              id="batch-gravity"
               name="gravity"
               type="number"
               step="0.001"
@@ -542,34 +718,49 @@ function BatchCreateForm(props: { onDone(): void; onCancel(): void }): ReactElem
               value={gravityValue}
               onChange={(e) => setGravityValue(e.target.value)}
             />
-          </label>
-          <label>
-            {t('batches.create.field.units')}
+          </Field>
+          <Field className="w-28">
+            <FieldLabel>{t('batches.create.field.units')}</FieldLabel>
             <Select
+              items={unitItems}
               value={unit}
-              onChange={(value) => setUnit(value as 'sg' | 'brix')}
-              options={[
-                { value: 'brix', label: 'Brix' },
-                { value: 'sg', label: 'SG' }
-              ]}
-            />
-          </label>
-          <label>
-            {t('batches.create.field.instrument')}
+              onValueChange={(value) => {
+                if (value === 'brix' || value === 'sg') setUnit(value)
+              }}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {unitItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field className="min-w-44 flex-1">
+            <FieldLabel>{t('batches.create.field.instrument')}</FieldLabel>
             <Select
+              items={instrumentItems}
               value={instrumentId}
-              onChange={setInstrumentId}
-              options={[
-                { value: '', label: t('batches.create.noInstrument') },
-                ...instruments.map((i) => ({
-                  value: i.id,
-                  label: `${i.name} (${t(`catalogs.type.${i.type}`)})`
-                }))
-              ]}
-            />
-          </label>
+              onValueChange={(value) => setInstrumentId(value ?? '')}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {instrumentItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
         </div>
-        <p className="muted" aria-live="polite">
+        <p className="m-0 text-muted-foreground" aria-live="polite">
           {ogPreview
             ? `${t('batches.create.ogPreview', { sg: ogPreview.ogSg.toFixed(4) })}${
                 ogPreview.correctedBrix !== null
@@ -578,16 +769,17 @@ function BatchCreateForm(props: { onDone(): void; onCancel(): void }): ReactElem
               }`
             : t('batches.create.ogPreviewHint')}
         </p>
-        <p className="muted" aria-live="polite">
+        <p className="m-0 text-muted-foreground" aria-live="polite">
           {ogRangeText
             ? t('batches.hints.og', { range: ogRangeText })
             : t('batches.hints.noRanges')}
         </p>
 
-        <div className="inline-fields">
-          <label>
-            {t('batches.create.field.ph')}
-            <input
+        <div className="flex flex-wrap gap-2.5">
+          <Field className="min-w-36 flex-1">
+            <FieldLabel htmlFor="batch-ph">{t('batches.create.field.ph')}</FieldLabel>
+            <Input
+              id="batch-ph"
               name="ph"
               type="number"
               step="0.01"
@@ -596,10 +788,11 @@ function BatchCreateForm(props: { onDone(): void; onCancel(): void }): ReactElem
               value={phValue}
               onChange={(e) => setPhValue(e.target.value)}
             />
-          </label>
-          <label>
-            {t('batches.create.field.tempC')}
-            <input
+          </Field>
+          <Field className="min-w-36 flex-1">
+            <FieldLabel htmlFor="batch-temp">{t('batches.create.field.tempC')}</FieldLabel>
+            <Input
+              id="batch-temp"
               name="tempC"
               type="number"
               step="0.1"
@@ -608,16 +801,18 @@ function BatchCreateForm(props: { onDone(): void; onCancel(): void }): ReactElem
               value={tempValue}
               onChange={(e) => setTempValue(e.target.value)}
             />
-          </label>
+          </Field>
         </div>
-        <p className="muted" aria-live="polite">
+        <p className="m-0 text-muted-foreground" aria-live="polite">
           {ranges.ph ? t('batches.hints.ph', { range: `${ranges.ph[0]}–${ranges.ph[1]}` }) : '\u00A0'}
         </p>
 
-        <h3><Term id="ferment">{t('batches.create.section.yeast')}</Term></h3>
+        <h3 className="mt-2 text-base font-semibold">
+          <Term id="ferment">{t('batches.create.section.yeast')}</Term>
+        </h3>
         <YeastRowsEditor rows={yeastRows} onChange={setYeastRows} strains={strains} batchType={beverageType} />
         {yeastRefRows.length > 0 ? (
-          <div className="muted">
+          <div className="text-muted-foreground">
             {yeastLimits.alcoholTolerancePct != null
               ? t('batches.hints.safeMax', {
                   strain: yeastLimits.toleranceStrain ?? '',
@@ -634,158 +829,46 @@ function BatchCreateForm(props: { onDone(): void; onCancel(): void }): ReactElem
           </div>
         ) : null}
 
-        <h3>{t('batches.create.section.additions')}</h3>
+        <h3 className="mt-2 text-base font-semibold">{t('batches.create.section.additions')}</h3>
         <AdditionRowsEditor rows={additionRows} onChange={setAdditionRows} />
 
         {warnings.length > 0 ? (
-          <div className="attention-block" aria-live="polite">
-            <h3>{t('batches.attention')}</h3>
-            <ul>
-              {warningText(warnings, t).map((text, i) => (
-                <li key={i}>{text}</li>
-              ))}
-            </ul>
-          </div>
+          <Alert
+            className="border-warning bg-warning/10 text-warning [&_[data-slot=alert-title]]:text-warning [&_[data-slot=alert-description]]:text-warning"
+            aria-live="polite"
+          >
+            <TriangleAlert />
+            <AlertTitle>{t('batches.attention')}</AlertTitle>
+            <AlertDescription>
+              <ul className="m-0 list-disc pl-4">
+                {warningText(warnings, t).map((text, i) => (
+                  <li key={i}>{text}</li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
         ) : null}
 
-        {error ? <p className="error-text">{error}</p> : null}
-        <div className="form-actions">
-          <button type="submit" disabled={submitting}>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <DialogFooter>
+          <Button type="submit" disabled={submitting}>
             {submitting ? t('common.saving') : t('batches.create.submit')}
-          </button>
-          <button type="button" onClick={onCancel}>{t('common.cancel')}</button>
-        </div>
-      </form>
-    </section>
+          </Button>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+        </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
 type BatchTab = 'overview' | 'measurements' | 'journal'
-
-const BATCH_TABS: Array<{ id: BatchTab }> = [
-  { id: 'overview' },
-  { id: 'measurements' },
-  { id: 'journal' }
-]
-
-/** Порядок этапов активного брожения; архив — терминальное состояние. */
-const STAGES = ['fermenting', 'slow-fermenting', 'aging', 'bottling'] as const
-
-/** Шкала остаточного сахара: четыре зоны ГОСТ с маркером текущего значения (design D18). */
-function SugarScale(props: { sugar: number }): ReactElement {
-  const { t } = useTranslation()
-  const zones = ['dry', 'semi-dry', 'semi-sweet', 'sweet'] as const
-  const bounds = [4, 18, 45, 260]
-  const v = Math.min(Math.max(props.sugar, 0), 260)
-  let idx = 0
-  let frac = 0
-  for (let i = 0; i < bounds.length; i++) {
-    const lower = i === 0 ? 0 : bounds[i - 1]!
-    if (v <= bounds[i]!) {
-      idx = i
-      frac = (v - lower) / (bounds[i]! - lower)
-      break
-    }
-  }
-  const pct = ((idx + frac) / 4) * 100
-  return (
-    <div className="sugar-scale">
-      <div className="sugar-scale-track">
-        {zones.map((z, i) => (
-          <span key={z} className={`sugar-zone zone-${i}`} />
-        ))}
-        <span className="sugar-marker" style={{ left: `${pct}%` }} />
-      </div>
-      <div className="sugar-scale-labels">
-        {zones.map((z) => (
-          <span key={z}>{t(`sweetness.${z}`)}</span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/** Этапы жизни партии: пройденные заполнены, текущий подсвечен, клик меняет статус. */
-function StatusStepper(props: {
-  current: BatchStatus
-  onSelect(status: BatchStatus): void
-}): ReactElement {
-  const { t } = useTranslation()
-  const currentIdx = props.current === 'archived' ? STAGES.length : STAGES.indexOf(props.current)
-  return (
-    <div className="stepper" role="group" aria-label={t('batches.overview.stages')}>
-      {STAGES.map((stage, i) => {
-        const state =
-          props.current === 'archived' || i < currentIdx
-            ? 'done'
-            : i === currentIdx
-              ? 'current'
-              : 'future'
-        return (
-          <Fragment key={stage}>
-            {i > 0 ? <span className={`stepper-line ${i <= currentIdx ? 'done' : ''}`} /> : null}
-            <button
-              type="button"
-              className={`stepper-step ${state}`}
-              disabled={props.current === stage}
-              onClick={() => props.onSelect(stage)}
-            >
-              <span className="stepper-dot" />
-              {t(`batches.status.${stage}`)}
-            </button>
-          </Fragment>
-        )
-      })}
-      {props.current === 'archived' ? (
-        <span className="stepper-archived">{t('batches.archive')}</span>
-      ) : null}
-    </div>
-  )
-}
-
-/** Меню «⋯»: редкие и опасные действия вне шеренги рутинных кнопок (design D18). */
-function OverflowMenu(props: {
-  ariaLabel: string
-  items: Array<{ label: string; danger?: boolean; onSelect(): void }>
-}): ReactElement {
-  const [open, setOpen] = useState(false)
-  return (
-    <span className="overflow-menu">
-      <button
-        type="button"
-        className="overflow-menu-btn"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={props.ariaLabel}
-        onClick={() => setOpen(!open)}
-        onBlur={() => setOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') setOpen(false)
-        }}
-      >
-        ⋯
-      </button>
-      {open ? (
-        <div className="overflow-menu-list" role="menu" onMouseDown={(e) => e.preventDefault()}>
-          {props.items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              className={item.danger ? 'danger' : undefined}
-              onClick={() => {
-                setOpen(false)
-                item.onSelect()
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </span>
-  )
-}
 
 function BatchCard(props: { full: BatchFullDto; onBack(): void; onDelete(): void }): ReactElement {
   const { full, onBack, onDelete } = props
@@ -836,7 +919,7 @@ function BatchCard(props: { full: BatchFullDto; onBack(): void; onDelete(): void
   const last = lastDensityMeasurement(list)
   const fg = last?.correctedSg ?? null
 
-  /* Живые метрики обзора: одна функция currentAbv, сахар по новой формуле,
+  /* Живые метрики обзора: одна функция currentAbv, сахар по формуле D19,
      шкалы к целям — всё считается на лету (design D8, D11, D18). */
   const abv = useMemo(
     () =>
@@ -887,243 +970,322 @@ function BatchCard(props: { full: BatchFullDto; onBack(): void; onDelete(): void
   }
 
   return (
-    <section className="screen">
-      <div className="screen-header batch-header">
-        <button type="button" onClick={onBack}>{t('batches.back')}</button>
-        <h2>{batch.title}</h2>
-        <span className={`chip chip-${batch.status}`}>{t(`batches.status.${batch.status}`)}</span>
-        <span className="muted">{t('batches.dayCounter', { count: daysFromStart(batch.startDateUtc) })}</span>
-        <span className="header-actions">
+    <section className="flex w-full flex-1 flex-col">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Button variant="outline" size="sm" onClick={onBack}>
+          {t('batches.back')}
+        </Button>
+        <h2 className="m-0 text-xl font-semibold">{batch.title}</h2>
+        <Badge variant={batch.status === 'archived' ? 'outline' : 'secondary'}>
+          {t(`batches.status.${batch.status}`)}
+        </Badge>
+        <span className="text-muted-foreground">
+          {t('batches.dayCounter', { count: daysFromStart(batch.startDateUtc) })}
+        </span>
+        <span className="ml-auto flex items-center gap-1.5">
           {!isArchived ? (
-            <button type="button" onClick={() => setEditing(true)}>{t('common.edit')}</button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={t('common.edit')}
+                    title={t('common.edit')}
+                    onClick={() => setEditing(true)}
+                  />
+                }
+              >
+                <Pencil />
+              </TooltipTrigger>
+              <TooltipContent>{t('common.edit')}</TooltipContent>
+            </Tooltip>
           ) : null}
-          <OverflowMenu
-            ariaLabel={t('batches.menu.aria')}
-            items={[
-              { label: t('batches.exportBtn'), onSelect: () => void exportJson() },
-              ...(!isArchived
-                ? [{ label: t('batches.archiveBtn'), onSelect: () => setArchiving(true) }]
-                : []),
-              { label: t('batches.deleteBtn'), danger: true, onSelect: onDelete }
-            ]}
-          />
+          {/* Меню «⋯»: редкие и опасные действия вне шеренги рутинных кнопок (design D18) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('batches.menu.aria')}
+                  title={t('batches.menu.aria')}
+                />
+              }
+            >
+              <EllipsisVertical />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => void exportJson()}>{t('batches.exportBtn')}</DropdownMenuItem>
+              {!isArchived ? (
+                <DropdownMenuItem onClick={() => setArchiving(true)}>
+                  {t('batches.archiveBtn')}
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                {t('batches.deleteBtn')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </span>
       </div>
 
-      <div className="subtabs" role="tablist" aria-label={t('batches.cardTabsAria')}>
-        {BATCH_TABS.map((bt) => (
-          <button
-            key={bt.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === bt.id}
-            className={tab === bt.id ? 'subtab active' : 'subtab'}
-            onClick={() => setTab(bt.id)}
-          >
-            {t(`batches.tabs.${bt.id}`)}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as BatchTab)}
+        className="flex flex-col gap-0"
+      >
+        <TabsList aria-label={t('batches.cardTabsAria')} className="mb-4 w-fit">
+          {(['overview', 'measurements', 'journal'] as const).map((bt) => (
+            <TabsTrigger key={bt} value={bt}>
+              {t(`batches.tabs.${bt}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-      {tab === 'overview' ? (
-        <>
+        <TabsContent value="overview" className="w-full text-inherit">
           {warnings.length > 0 ? (
-            <div className="attention-block">
-              <h3>{t('batches.attention')}</h3>
-              <ul>
-                {warningText(warnings, t).map((text, i) => (
-                  <li key={i}>{text}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {/* Живая полоса метрик: полосы прогресса и шкала сахара (design D18) */}
-          <div className="card metrics-band">
-            <div className="metric-row">
-              <span className="metric-label">{t('batches.columns.abv')}</span>
-              <span className="metric-value">{formatAbv(abv, t)}</span>
-              {batch.targetAbvPct != null && abvProgress != null ? (
-                <>
-                  <span className="progress-track metric-track">
-                    <span className="progress-fill" style={{ width: `${abvProgress}%` }} />
-                  </span>
-                  <span className="metric-target">→ {formatAbv(batch.targetAbvPct, t)}</span>
-                </>
-              ) : null}
-            </div>
-            <div className="metric-row">
-              <span className="metric-label">{t('batches.columns.attenuation')}</span>
-              <span className="metric-value">
-                {attenuation != null ? `${attenuation.toFixed(0)} %` : <span className="muted">{t('batches.notMeasured')}</span>}
-              </span>
-              {attenuation != null ? (
-                <span className="progress-track metric-track">
-                  <span className="progress-fill" style={{ width: `${attenuation}%` }} />
-                </span>
-              ) : null}
-            </div>
-            <div className="metric-row">
-              <span className="metric-label">{t('batches.columns.residualSugar')}</span>
-              <span className="metric-value">
-                {sugar != null
-                  ? t('format.gPerL', { value: sugar.toFixed(1) })
-                  : <span className="muted">{t('batches.notMeasured')}</span>}
-              </span>
-              {sugar != null && sugarProgress != null ? (
-                <span className="metric-target">{t('batches.scales.sugar', { profile: t(`sweetness.${batch.sweetnessProfile}`) })} {sugarProgress.toFixed(0)} %</span>
-              ) : null}
-            </div>
-            {sugar != null && isWine ? <SugarScale sugar={sugar} /> : null}
-            <div className="metric-foot">
-              {forecast.kind === 'range'
-                ? `${t('batches.calc.forecast')}: ${forecast.fromUtc.slice(0, 10)} — ${forecast.toUtc.slice(0, 10)}`
-                : t(`forecast.${forecast.reason}` as string,
-                    forecast.reason === 'minPoints' ? { count: MIN_POINTS } : {})}
-              {' · '}
-              {t('batches.calc.note')} <Term id="abv">{t('batches.calc.more')}</Term>
-            </div>
-          </div>
-
-          {/* Три колонки: партия / дрожжи и добавки / последние замеры */}
-          <div className="overview-grid">
-            <div className="card">
-              <h3>{t('batches.overview.party')}</h3>
-              <dl>
-                <dt>{t('batches.beverageType')}</dt>
-                <dd>{t(`beverageType.${batch.beverageType}`)}</dd>
-                <dt>{t('batches.create.field.rawMaterial')}</dt>
-                <dd>{batch.rawMaterial}</dd>
-                {batch.volumeLiters !== null ? (
-                  <>
-                    <dt>{t('batches.card.volume')}</dt>
-                    <dd>{t('format.liters', { value: batch.volumeLiters })}</dd>
-                  </>
-                ) : null}
-                <dt>{t('batches.card.start')}</dt>
-                <dd>{batch.startDateUtc.slice(0, 10)}</dd>
-                {batch.sweetnessProfile ? (
-                  <>
-                    <dt>{t('batches.card.profile')}</dt>
-                    <dd>{t(`sweetness.${batch.sweetnessProfile}`)}</dd>
-                  </>
-                ) : null}
-                <dt><Term id="og">OG (SG)</Term></dt>
-                <dd>{formatDensity(ogSg, 'sg')}</dd>
-                <dt>{t('batches.card.ph')}</dt>
-                <dd>
-                  {startParams.ph != null
-                    ? startParams.ph
-                    : <span className="muted">{t('batches.notMeasured')}</span>}
-                </dd>
-                <dt>{t('batches.card.tempC')}</dt>
-                <dd>
-                  {startParams.tempC != null
-                    ? `${startParams.tempC} °C`
-                    : <span className="muted">{t('batches.notMeasured')}</span>}
-                </dd>
-              </dl>
-            </div>
-
-            <div className="card">
-              <h3>{t('batches.card.yeast')}</h3>
-              {full.yeast.length === 0 ? (
-                <p className="muted">{t('batches.card.notAdded')}</p>
-              ) : (
-                <ul>
-                  {full.yeast.map((y) => {
-                    const strain = resolveStrainDisplay(y, strains)
-                    return (
-                      <li key={y.id}>
-                        {strain.name}
-                        {strain.producer ? ` (${strain.producer})` : ''} — {y.doseAmount} {t(`batches.doseUnit.${y.doseUnit}`)}
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-              {!isArchived ? (
-                <button type="button" onClick={() => setCompositionDialog('yeast')}>
-                  {full.yeast.length === 0 ? t('batches.card.add') : t('batches.card.edit')}
-                </button>
-              ) : null}
-              <h3>{t('batches.card.additions')}</h3>
-              {full.additions.length === 0 ? (
-                <p className="muted">{t('batches.card.notAdded')}</p>
-              ) : (
-                <ul>
-                  {full.additions.map((a) => (
-                    <li key={a.id}>{a.name} — {a.doseAmount} {t(`batches.doseUnit.${a.doseUnit}`)}</li>
+            <Alert
+              className="mb-4 border-warning bg-warning/10 text-warning [&_[data-slot=alert-title]]:text-warning [&_[data-slot=alert-description]]:text-warning"
+            >
+              <TriangleAlert />
+              <AlertTitle>{t('batches.attention')}</AlertTitle>
+              <AlertDescription>
+                <ul className="m-0 list-disc pl-4">
+                  {warningText(warnings, t).map((text, i) => (
+                    <li key={i}>{text}</li>
                   ))}
                 </ul>
-              )}
-              {!isArchived ? (
-                <button type="button" onClick={() => setCompositionDialog('additions')}>
-                  {full.additions.length === 0 ? t('batches.card.add') : t('batches.card.edit')}
-                </button>
-              ) : null}
-            </div>
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-            <div className="card">
-              <h3>{t('batches.overview.measurements')}</h3>
-              <dl>
-                <dt>{t('measurements.kind.density')}</dt>
-                <dd>
-                  {last?.correctedSg != null
-                    ? `${formatDensity(last.correctedSg, unit)} · ${last.measuredAtUtc.slice(0, 10)}`
-                    : <span className="muted">{t('batches.notMeasured')}</span>}
-                </dd>
-                <dt>{t('measurements.kind.ph')}</dt>
-                <dd>
-                  {lastPh
-                    ? lastPh.rawValue
-                    : <span className="muted">{t('batches.notMeasured')}</span>}
-                </dd>
-                <dt>{t('measurements.kind.temperature')}</dt>
-                <dd>
-                  {lastTemp
-                    ? `${lastTemp.rawValue} °C · ${lastTemp.measuredAtUtc.slice(0, 10)}`
-                    : <span className="muted">{t('batches.notMeasured')}</span>}
-                </dd>
-              </dl>
-              {!isArchived ? (
-                <button type="button" onClick={() => setMeasureDialog(true)}>
-                  {t('measurements.section.new')}
-                </button>
-              ) : null}
-            </div>
+          {/* Целевые плитки обзора в стиле «Savings Targets» + простое сбраживание (design D25) */}
+          <Card className="mb-3 py-4">
+            <CardContent className="flex flex-col gap-3 px-4">
+              <div className="grid items-start gap-3 md:grid-cols-2">
+                <TargetTile
+                  label={t('batches.columns.abv')}
+                  value={
+                    batch.targetAbvPct != null
+                      ? formatAbv(batch.targetAbvPct, t)
+                      : abv != null
+                        ? formatAbv(abv, t)
+                        : <span className="text-xl font-normal text-muted-foreground">—</span>
+                  }
+                  progress={batch.targetAbvPct != null && abvProgress != null ? abvProgress : null}
+                  footerLeft={
+                    batch.targetAbvPct != null && abvProgress != null
+                      ? t('batches.overview.ofTarget', { value: abvProgress.toFixed(0) })
+                      : undefined
+                  }
+                  footerRight={
+                    batch.targetAbvPct != null && abv != null
+                      ? formatAbv(abv, t)
+                      : undefined
+                  }
+                />
+                <TargetTile
+                  label={t('batches.card.profile')}
+                  value={
+                    batch.sweetnessProfile
+                      ? t(`sweetness.${batch.sweetnessProfile}`)
+                      : <span className="text-xl font-normal text-muted-foreground">—</span>
+                  }
+                  progress={batch.sweetnessProfile != null && sugarProgress != null ? sugarProgress : null}
+                  footerLeft={
+                    batch.sweetnessProfile != null && sugarProgress != null
+                      ? t('batches.overview.toProfile', { value: sugarProgress.toFixed(0) })
+                      : undefined
+                  }
+                  footerRight={
+                    batch.sweetnessProfile != null && sugar != null
+                      ? t('format.gPerL', { value: sugar.toFixed(1) })
+                      : undefined
+                  }
+                />
+              </div>
+              <MetricBar
+                label={t('batches.columns.attenuation')}
+                value={
+                  attenuation != null
+                    ? `${attenuation.toFixed(0)} %`
+                    : <span className="text-muted-foreground">{t('batches.notMeasured')}</span>
+                }
+                progress={attenuation}
+              />
+              {sugar != null && isWine ? <SugarScale sugar={sugar} /> : null}
+              <div className="text-sm text-muted-foreground">
+                {forecast.kind === 'range'
+                  ? `${t('batches.calc.forecast')}: ${forecast.fromUtc.slice(0, 10)} — ${forecast.toUtc.slice(0, 10)}`
+                  : t(`forecast.${forecast.reason}` as string,
+                      forecast.reason === 'minPoints' ? { count: MIN_POINTS } : {})}
+                {' · '}
+                {t('batches.calc.note')} <Term id="abv">{t('batches.calc.more')}</Term>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Три колонки: партия / дрожжи и добавки / последние замеры */}
+          <div className="grid gap-3 md:grid-cols-3">
+            <Card className="py-3">
+              <CardHeader className="px-4">
+                <CardTitle className="text-base">{t('batches.overview.party')}</CardTitle>
+              </CardHeader>
+              <CardContent className="px-4">
+                <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">{t('batches.beverageType')}</dt>
+                  <dd className="m-0">{t(`beverageType.${batch.beverageType}`)}</dd>
+                  <dt className="text-muted-foreground">{t('batches.create.field.rawMaterial')}</dt>
+                  <dd className="m-0">{batch.rawMaterial}</dd>
+                  {batch.volumeLiters !== null ? (
+                    <>
+                      <dt className="text-muted-foreground">{t('batches.card.volume')}</dt>
+                      <dd className="m-0">{t('format.liters', { value: batch.volumeLiters })}</dd>
+                    </>
+                  ) : null}
+                  <dt className="text-muted-foreground">{t('batches.card.start')}</dt>
+                  <dd className="m-0">{batch.startDateUtc.slice(0, 10)}</dd>
+                  {batch.sweetnessProfile ? (
+                    <>
+                      <dt className="text-muted-foreground">{t('batches.card.profile')}</dt>
+                      <dd className="m-0">{t(`sweetness.${batch.sweetnessProfile}`)}</dd>
+                    </>
+                  ) : null}
+                  <dt className="text-muted-foreground"><Term id="og">OG (SG)</Term></dt>
+                  <dd className="m-0">{formatDensity(ogSg, 'sg')}</dd>
+                  <dt className="text-muted-foreground">{t('batches.card.ph')}</dt>
+                  <dd className="m-0">
+                    {startParams.ph != null
+                      ? startParams.ph
+                      : <span className="text-muted-foreground">{t('batches.notMeasured')}</span>}
+                  </dd>
+                  <dt className="text-muted-foreground">{t('batches.card.tempC')}</dt>
+                  <dd className="m-0">
+                    {startParams.tempC != null
+                      ? `${startParams.tempC} °C`
+                      : <span className="text-muted-foreground">{t('batches.notMeasured')}</span>}
+                  </dd>
+                </dl>
+              </CardContent>
+            </Card>
+
+            <Card className="py-3">
+              <CardHeader className="px-4">
+                <CardTitle className="text-base">{t('batches.card.yeast')}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2 px-4">
+                {full.yeast.length === 0 ? (
+                  <p className="m-0 text-muted-foreground">{t('batches.card.notAdded')}</p>
+                ) : (
+                  <ul className="m-0 flex flex-col gap-1 pl-4 text-sm">
+                    {full.yeast.map((y) => {
+                      const strain = resolveStrainDisplay(y, strains)
+                      return (
+                        <li key={y.id}>
+                          {strain.name}
+                          {strain.producer ? ` (${strain.producer})` : ''} — {y.doseAmount} {t(`batches.doseUnit.${y.doseUnit}`)}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+                {!isArchived ? (
+                  <Button variant="outline" size="sm" className="w-fit" onClick={() => setCompositionDialog('yeast')}>
+                    {full.yeast.length === 0 ? t('batches.card.add') : t('batches.card.edit')}
+                  </Button>
+                ) : null}
+                <CardTitle className="mt-2 text-base">{t('batches.card.additions')}</CardTitle>
+                {full.additions.length === 0 ? (
+                  <p className="m-0 text-muted-foreground">{t('batches.card.notAdded')}</p>
+                ) : (
+                  <ul className="m-0 flex flex-col gap-1 pl-4 text-sm">
+                    {full.additions.map((a) => (
+                      <li key={a.id}>{a.name} — {a.doseAmount} {t(`batches.doseUnit.${a.doseUnit}`)}</li>
+                    ))}
+                  </ul>
+                )}
+                {!isArchived ? (
+                  <Button variant="outline" size="sm" className="w-fit" onClick={() => setCompositionDialog('additions')}>
+                    {full.additions.length === 0 ? t('batches.card.add') : t('batches.card.edit')}
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
+
+            <Card className="py-3">
+              <CardHeader className="px-4">
+                <CardTitle className="text-base">{t('batches.overview.measurements')}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2 px-4">
+                <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">{t('measurements.kind.density')}</dt>
+                  <dd className="m-0">
+                    {last?.correctedSg != null
+                      ? `${formatDensity(last.correctedSg, unit)} · ${last.measuredAtUtc.slice(0, 10)}`
+                      : <span className="text-muted-foreground">{t('batches.notMeasured')}</span>}
+                  </dd>
+                  <dt className="text-muted-foreground">{t('measurements.kind.ph')}</dt>
+                  <dd className="m-0">
+                    {lastPh
+                      ? lastPh.rawValue
+                      : <span className="text-muted-foreground">{t('batches.notMeasured')}</span>}
+                  </dd>
+                  <dt className="text-muted-foreground">{t('measurements.kind.temperature')}</dt>
+                  <dd className="m-0">
+                    {lastTemp
+                      ? `${lastTemp.rawValue} °C · ${lastTemp.measuredAtUtc.slice(0, 10)}`
+                      : <span className="text-muted-foreground">{t('batches.notMeasured')}</span>}
+                  </dd>
+                </dl>
+                {!isArchived ? (
+                  <Button variant="outline" size="sm" className="w-fit" onClick={() => setMeasureDialog(true)}>
+                    {t('measurements.section.new')}
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
           </div>
 
           {/* Этапы жизни партии — workflow, не кнопки-ряд (design D18) */}
-          <div className="card stepper-card">
-            <StatusStepper
-              current={batch.status}
-              onSelect={(stage) => void changeStatus(batch.id, stage)}
-            />
-          </div>
+          <Card className="mt-3 py-3">
+            <CardContent className="px-4">
+              <StatusStepper
+                current={batch.status}
+                onSelect={(stage) => void changeStatus(batch.id, stage)}
+              />
+            </CardContent>
+          </Card>
 
           {batch.finalResult ? (
-            <div className="card">
-              <h3>{t('batches.final.title')}</h3>
-              <dl>
-                <dt>{t('batches.final.gravity')}</dt>
-                <dd>{batch.finalResult.finalGravity ?? '—'}</dd>
-                <dt>{t('batches.final.abv')}</dt>
-                <dd>{formatAbv(batch.finalResult.abvPct, t)}</dd>
-                <dt>{t('batches.final.notes')}</dt>
-                <dd>{batch.finalResult.tastingNotes ?? '—'}</dd>
-              </dl>
-            </div>
+            <Card className="mt-3 py-3">
+              <CardHeader className="px-4">
+                <CardTitle className="text-base">{t('batches.final.title')}</CardTitle>
+              </CardHeader>
+              <CardContent className="px-4">
+                <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">{t('batches.final.gravity')}</dt>
+                  <dd className="m-0">{batch.finalResult.finalGravity ?? '—'}</dd>
+                  <dt className="text-muted-foreground">{t('batches.final.abv')}</dt>
+                  <dd className="m-0">{formatAbv(batch.finalResult.abvPct, t)}</dd>
+                  <dt className="text-muted-foreground">{t('batches.final.notes')}</dt>
+                  <dd className="m-0">{batch.finalResult.tastingNotes ?? '—'}</dd>
+                </dl>
+              </CardContent>
+            </Card>
           ) : null}
-          {exportNote ? <p className="muted">{exportNote}</p> : null}
-        </>
-      ) : null}
+          {exportNote ? <p className="text-muted-foreground">{exportNote}</p> : null}
+        </TabsContent>
 
-      {tab === 'measurements' ? (
-        <MeasurementsTab batch={batch} />
-      ) : null}
+        <TabsContent value="measurements" className="w-full text-inherit">
+          <MeasurementsTab batch={batch} />
+        </TabsContent>
 
-      {tab === 'journal' ? <JournalSection batch={batch} /> : null}
+        <TabsContent value="journal" className="w-full text-inherit">
+          <JournalSection batch={batch} />
+        </TabsContent>
+      </Tabs>
 
       {measureDialog ? (
         <MeasurementDialog batch={batch} onClose={() => setMeasureDialog(false)} />
@@ -1167,7 +1329,7 @@ function BatchCard(props: { full: BatchFullDto; onBack(): void; onDelete(): void
   )
 }
 
-/** Диалог правки карточки партии (design D14): без стартовых параметров и даты. */
+/** Диалог правки карточки партии (design D14 yeast change): без стартовых параметров и даты. */
 function EditBatchDialog(props: {
   batch: BatchDto
   onSave(patch: {
@@ -1188,6 +1350,18 @@ function EditBatchDialog(props: {
 
   const isWineType =
     batch.beverageType === 'wine-white' || batch.beverageType === 'wine-red'
+
+  const beverageItems = beverageTypeSchema.options.map((type) => ({
+    value: type,
+    label: t(`beverageType.${type}`)
+  }))
+  const profileItems = [
+    { value: '', label: '—' },
+    ...sweetnessProfileSchema.options.map((profile) => ({
+      value: profile,
+      label: t(`sweetness.${profile}`)
+    }))
+  ]
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -1223,65 +1397,85 @@ function EditBatchDialog(props: {
   }
 
   return (
-    <Modal title={t('batches.card.editTitle')} onClose={props.onClose}>
-      <form
-        onSubmit={(e) => {
-          void submit(e)
-        }}
-        className="form-grid"
-      >
-        <label>
-          {t('batches.create.field.title')}
-          <input name="title" defaultValue={batch.title} required />
-        </label>
-        <label>
-          {t('batches.create.field.rawMaterial')}
-          <input name="rawMaterial" defaultValue={batch.rawMaterial} required />
-        </label>
-        <label>
-          {t('batches.beverageType')}
-          <Select
-            name="beverageType"
-            defaultValue={batch.beverageType}
-            options={beverageTypeSchema.options.map((type) => ({
-              value: type,
-              label: t(`beverageType.${type}`)
-            }))}
-          />
-        </label>
-        {isWineType ? (
-          <label>
-            {t('batches.profile')}
-            <Select
-              name="sweetnessProfile"
-              defaultValue={batch.sweetnessProfile ?? ''}
-              options={[
-                { value: '', label: '—' },
-                ...sweetnessProfileSchema.options.map((profile) => ({
-                  value: profile,
-                  label: t(`sweetness.${profile}`)
-                }))
-              ]}
-            />
-          </label>
-        ) : null}
-        <label>
-          {t('batches.targetAbv')}
-          <input name="targetAbvPct" type="number" step="0.1" min="0.1" max="25" defaultValue={batch.targetAbvPct ?? ''} />
-        </label>
-        <label>
-          {t('batches.create.field.volume')}
-          <input name="volumeLiters" type="number" step="0.1" min="0.1" defaultValue={batch.volumeLiters ?? ''} />
-        </label>
-        {error ? <p className="error-text">{error}</p> : null}
-        <div className="form-actions">
-          <button type="submit" disabled={saving}>
-            {saving ? t('common.saving') : t('common.save')}
-          </button>
-          <button type="button" onClick={props.onClose}>{t('common.cancel')}</button>
-        </div>
-      </form>
-    </Modal>
+    <Dialog open onOpenChange={(open) => { if (!open) props.onClose() }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('batches.card.editTitle')}</DialogTitle>
+        </DialogHeader>
+        <form
+          onSubmit={(e) => {
+            void submit(e)
+          }}
+          className="flex flex-col gap-2.5"
+        >
+          <Field>
+            <FieldLabel htmlFor="edit-batch-title">{t('batches.create.field.title')}</FieldLabel>
+            <Input id="edit-batch-title" name="title" defaultValue={batch.title} required />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="edit-batch-raw">{t('batches.create.field.rawMaterial')}</FieldLabel>
+            <Input id="edit-batch-raw" name="rawMaterial" defaultValue={batch.rawMaterial} required />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="edit-batch-type">{t('batches.beverageType')}</FieldLabel>
+            <Select name="beverageType" items={beverageItems} defaultValue={batch.beverageType}>
+              <SelectTrigger id="edit-batch-type" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {beverageItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          {isWineType ? (
+            <Field>
+              <FieldLabel htmlFor="edit-batch-profile">{t('batches.profile')}</FieldLabel>
+              <Select
+                name="sweetnessProfile"
+                items={profileItems}
+                defaultValue={batch.sweetnessProfile ?? ''}
+              >
+                <SelectTrigger id="edit-batch-profile" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {profileItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
+          <Field>
+            <FieldLabel htmlFor="edit-batch-abv">{t('batches.targetAbv')}</FieldLabel>
+            <Input id="edit-batch-abv" name="targetAbvPct" type="number" step="0.1" min="0.1" max="25" defaultValue={batch.targetAbvPct ?? ''} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="edit-batch-volume">{t('batches.create.field.volume')}</FieldLabel>
+            <Input id="edit-batch-volume" name="volumeLiters" type="number" step="0.1" min="0.1" defaultValue={batch.volumeLiters ?? ''} />
+          </Field>
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+          <DialogFooter>
+            <Button type="submit" disabled={saving}>
+              {saving ? t('common.saving') : t('common.save')}
+            </Button>
+            <Button type="button" variant="outline" onClick={props.onClose}>
+              {t('common.cancel')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -1305,27 +1499,34 @@ function ArchiveDialog(props: {
   }
 
   return (
-    <Modal title={t('batches.archiveDialog.title')} onClose={props.onCancel}>
-      <form onSubmit={submit}>
-        <p className="muted">{t('batches.archiveDialog.hint')}</p>
-        <label>
-          {t('batches.archiveDialog.finalGravity')}
-          <input name="finalGravity" type="number" step="0.0001" min="0.9" max="1.2" required />
-        </label>
-        <label>
-          {t('batches.archiveDialog.abv')}
-          <input name="abvPct" type="number" step="0.1" min="0" max="25" required />
-        </label>
-        <label>
-          {t('batches.archiveDialog.notes')}
-          <textarea name="tastingNotes" rows={3} />
-        </label>
-      <div className="form-actions">
-        <button type="submit">{t('batches.archiveDialog.submit')}</button>
-        <button type="button" onClick={props.onCancel}>{t('common.cancel')}</button>
-      </div>
-    </form>
-    </Modal>
+    <Dialog open onOpenChange={(open) => { if (!open) props.onCancel() }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('batches.archiveDialog.title')}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit} className="flex flex-col gap-2.5">
+          <p className="m-0 text-muted-foreground">{t('batches.archiveDialog.hint')}</p>
+          <Field>
+            <FieldLabel htmlFor="archive-gravity">{t('batches.archiveDialog.finalGravity')}</FieldLabel>
+            <Input id="archive-gravity" name="finalGravity" type="number" step="0.0001" min="0.9" max="1.2" required />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="archive-abv">{t('batches.archiveDialog.abv')}</FieldLabel>
+            <Input id="archive-abv" name="abvPct" type="number" step="0.1" min="0" max="25" required />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="archive-notes">{t('batches.archiveDialog.notes')}</FieldLabel>
+            <Textarea id="archive-notes" name="tastingNotes" rows={3} />
+          </Field>
+          <DialogFooter>
+            <Button type="submit">{t('batches.archiveDialog.submit')}</Button>
+            <Button type="button" variant="outline" onClick={props.onCancel}>
+              {t('common.cancel')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -1338,18 +1539,25 @@ function ConfirmDialog(props: {
 }): ReactElement {
   const { t } = useTranslation()
   return (
-    <Modal title={props.title} onClose={props.onCancel}>
-      <p>{props.text}</p>
-      <div className="form-actions">
-        <button type="button" className="danger" onClick={props.onConfirm}>{props.confirmLabel}</button>
-        <button type="button" onClick={props.onCancel}>{t('common.cancel')}</button>
-      </div>
-    </Modal>
+    <AlertDialog open onOpenChange={(open) => { if (!open) props.onCancel() }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{props.title}</AlertDialogTitle>
+          <AlertDialogDescription>{props.text}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={props.onCancel}>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={props.onConfirm}>
+            {props.confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
 /**
- * Вкладка «Замеры»: график динамики + список замеров; клик по точке
+ * Вкладка «Замеры»: график показателей + список замеров; клик по точке
  * графика открывает карточку замера (спека density-chart).
  */
 function MeasurementsTab(props: { batch: BatchDto }): ReactElement {
@@ -1368,7 +1576,7 @@ function MeasurementsTab(props: { batch: BatchDto }): ReactElement {
 
   return (
     <>
-      <DensityChart measurements={list ?? []} onOpen={setChartOpenId} />
+      <BatchChart batch={batch} measurements={list ?? []} onOpen={setChartOpenId} />
       <MeasurementsSection batch={batch} />
       {chartMeasurement ? (
         <MeasurementDetailModal

@@ -17,9 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Batch card editing: title, raw material, volume, beverage type, sweetness profile and desired ABV (starting parameters and the start date are never editable; archived batches are read-only).
 - Help: the residual-sugar formula with its accuracy note, the ABV potential and safe starting density, plus glossary entries for alcohol tolerance and sweetness profile.
 - AGENTS.md: instructions for coding agents — the audience, the scope boundaries, the architecture rules and the working rules, moved from the removed design notes.
+- Batch metric charts: the density chart is joined by ABV (% ABV), sugar (g/L), temperature and acidity (pH), picked with a select above the chart; the choice is remembered between launches. ABV and sugar are derived per measurement point by the same calculations the batch card uses, from corrected values only. Each metric has its own empty state when there is no data yet.
 
 ### Changed
 
+- The interface is rebuilt on shadcn/ui (Base UI primitives), Tailwind CSS and Lucide icons. Behavior, layout and the color palette are unchanged: the same screens, dialogs, keyboard paths and themes, now with the standard component set a new developer recognizes. Batch creation and the instrument and strain forms open in dialogs like every other form in the app. The delete and other destructive actions use the standard soft destructive style instead of solid red.
+- The density chart is rebuilt on the standard shadcn `Chart` (Recharts): the corrected line with a gradient fill, the raw readings as a muted dashed line, instrument markers by shape, a point tooltip with both density units (the working unit first, following the setting), and keyboard navigation — arrow keys move the active point, Enter opens the measurement card. The chart follows the density unit setting (SG or °Bx).
 - **BREAKING**: the free-text "Style" field is removed together with its data; use the beverage type and the sweetness profile instead. The export format version is bumped to 2 (exports no longer contain `style` and carry the new fields).
 - **BREAKING**: residual sugar is estimated by a new formula — `(SG − base) × 2600` with a linear dry base depending on the current ABV. Values in the list and the card change; dry wines now correctly read ≈ 0–10 g/L instead of 36–43 g/L. The dry/semi-dry boundary is within the method error; see the in-app help.
 - **BREAKING**: the degree of fermentation ("Attenuation") is now sugar-based — `(starting sugar − residual sugar) / starting sugar` — and never exceeds 100 %. 100 % means exactly "dry" (0 g/L). Previously the apparent attenuation by density could read above 100 % for a dry drink (for example 111 % for a dry cider): the batch list showed it unclamped while the card capped it.
@@ -29,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - Design notes `docs/vision.md` and `docs/refractometer.md`. The functional requirements and formulas are captured by the OpenSpec specs and the in-app help, and code comments now point to the specs. The audience, the scope boundaries and the architecture rules moved to AGENTS.md; the success criteria of the vision remain in the git history (`git show main:docs/vision.md`).
+- The hand-written interface layer: the custom `Modal`, `Select`, `StrainPicker` and `Term` primitives and the hand-rolled stylesheets (`base.css`, `themes.css`). Replaced by shadcn/ui components, Tailwind utilities and the theme tokens in `styles/globals.css`.
 
 ## [0.2.0] — 2026-11-27
 

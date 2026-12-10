@@ -47,15 +47,15 @@
       "createdAt": "Created",
       "rawMaterial": "Raw material",
       "og": "OG",
+      "fg": "FG",
       "abv": "ABV",
       "attenuation": "Attenuation",
       "residualSugar": "Residual sugar",
       "actions": "Actions",
-      "beverageType": "Type"
+      "beverageType": "Type",
+      "processParams": "Process parameters"
     },
     "quickMeasure": "Quick density measurement",
-    "quickMeasureBtn": "+Measure",
-    "open": "Open batch",
     "openBtn": "Overview",
     "startGravityRequired": "Enter the starting gravity",
     "create": {
@@ -157,10 +157,6 @@
       "noRanges": "No typical ranges for this type"
     },
     "attention": "Needs attention",
-    "scales": {
-      "abv": "Progress toward {{target, fixed1}}% ABV",
-      "sugar": "Progress toward “{{profile}}”"
-    },
     "badge": {
       "warnings": "Has warnings"
     },
@@ -172,7 +168,9 @@
     "overview": {
       "party": "Batch",
       "measurements": "Latest measurements",
-      "stages": "Stages"
+      "stages": "Stages",
+      "ofTarget": "{{value}}% of target",
+      "toProfile": "{{value}}% to profile"
     }
   },
   "journal": {
@@ -532,13 +530,46 @@
     "add": "Add",
     "edit": "Edit"
   },
-  "chart": {
-    "empty": "No density values to chart yet.",
-    "ariaLabel": "Density chart",
-    "legendHydrometer": "hydrometer",
-    "legendRefractometer": "refractometer",
-    "legendOther": "other instrument",
-    "legendLine": "━ corrected · ┄ raw"
+  "charts": {
+    "metricAria": "Chart metric",
+    "metrics": {
+      "density": "Density",
+      "abv": "ABV",
+      "sugar": "Sugar",
+      "temperature": "Temperature",
+      "ph": "pH"
+    },
+    "aria": {
+      "density": "Density chart",
+      "abv": "ABV chart",
+      "sugar": "Sugar chart",
+      "temperature": "Temperature chart",
+      "ph": "pH chart"
+    },
+    "series": {
+      "corrected": "Corrected",
+      "raw": "Raw"
+    },
+    "units": {
+      "density": "SG",
+      "abv": "% ABV",
+      "sugar": "g/L",
+      "temperature": "°C",
+      "ph": "pH"
+    },
+    "empty": {
+      "density": "No density values to chart yet.",
+      "abv": "No ABV data yet: OG and density measurements are needed.",
+      "sugar": "No sugar data yet: OG and density measurements are needed.",
+      "temperature": "No temperature readings yet.",
+      "ph": "No pH readings yet."
+    },
+    "legend": {
+      "hydrometer": "hydrometer",
+      "refractometer": "refractometer",
+      "other": "other instrument",
+      "line": "━ corrected · ┄ raw"
+    }
   },
   "composition": {
     "yeastRow": "Yeast",

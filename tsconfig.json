@@ -1,4 +1,13 @@
 {
+  // Корневой tsconfig — solution-файл с references; сам ничего не проверяет.
+  // paths здесь нужны только CLI shadcn: он читает алиасы из корневого
+  // tsconfig.json и без них сообщает об успехе, а файлы пишет в буквальный
+  // каталог "@/components/ui/" в корне проекта.
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/renderer/src/*"]
+    }
+  },
   "files": [],
   "references": [
     { "path": "./tsconfig.node.json" },
