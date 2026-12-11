@@ -64,6 +64,41 @@ locally as part of `npm test`):
 Fixing an existing entry (for example, a corrected temperature range) is the
 same workflow — just edit the record in place, keeping its `id`.
 
+## UI components
+
+The renderer uses [shadcn/ui](https://ui.shadcn.com) on **Base UI** primitives
+with **Tailwind CSS** utilities and **Lucide** icons. There are no hand-written
+generic components (no custom modal, select or tooltip) and no custom CSS rules
+outside `src/renderer/src/styles/globals.css`, which holds only theme tokens
+and the base layer.
+
+Adding a component:
+
+1. Run `npx shadcn@<version> add <component>` in the repository root.
+   Generated sources land in `src/renderer/src/components/ui/` via the `@/`
+   alias (configured in `electron.vite.config.ts`, `tsconfig.web.json`, the
+   root `tsconfig.json` — required by the CLI — and `vitest.config.ts`).
+2. Move every package the command added from `dependencies` to
+   `devDependencies` (`npm pkg delete dependencies.<pkg>` +
+   `npm pkg set devDependencies.<pkg>=<version>`, then `npm install`). The UI
+   stack is build-time only; electron-builder packages production
+   dependencies into the installer.
+3. Never edit files in `src/renderer/src/components/ui/` by hand — they are
+   CLI-generated and can be refreshed from the registry. Application-specific
+   components (domain widgets, shared form blocks) live in
+   `src/renderer/src/components/`.
+
+Conventions:
+
+- Styles are Tailwind utility classes in the component markup. Prefer the
+  standard component variants (including `destructive`) over custom colors.
+- Base UI uses a `render` prop instead of Radix's `asChild`.
+- Every icon-only button carries an accessible name (`aria-label` + tooltip)
+  from the translation catalog — in **both** `ru` and `en`.
+- Form fields keep native `<form>` + `FormData`: pass `name` to `Select`,
+  `Combobox` and `Checkbox` so they render a hidden input;
+  `tests/ui-form-contract.test.ts` guards this contract.
+
 ## Running tests locally
 
 ```sh

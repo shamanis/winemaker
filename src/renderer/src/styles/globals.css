@@ -1,0 +1,134 @@
+/*
+ * Единая таблица стилей (change move-to-shadcn, design D3 и D5).
+ *
+ * Здесь живут ТОЛЬКО токены тем и базовый слой — никаких собственных
+ * классов. Стили интерфейса пишутся утилитами Tailwind. Тёмная тема —
+ * атрибут data-theme на <html> (его ставит store/app-store.ts).
+ *
+ * Палитра приложения перенесена с прежних токенов themes.css на
+ * семантические токены shadcn; --success и --warning — свои, в shadcn их
+ * нет (спека ui-shell: статусы и блок «Требует внимания»).
+ *
+ * source(none) + @source: Tailwind собирает классы только из кода
+ * renderer (src/renderer/src), а не из каталогов переводов, спек и README.
+ */
+
+@import "tailwindcss" source(none);
+@source "../";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Светлая тема. Контраст текста проверяется задачей 8.1 (спека ui-shell).
+   Тема Violet + фиолетовый график — выбор пользователя 2026-12-09 (design D20):
+   primary/ring/chart-1..2 — шкала violet Tailwind; success/warning/destructive —
+   статусные цвета, не зависят от темы. */
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #1a1a1a;
+  --card: #ffffff;
+  --card-foreground: #1a1a1a;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a1a;
+  --primary: #7c3aed;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #1a1a1a;
+  --muted: #f5f5f5;
+  --muted-foreground: #595959;
+  --accent: #f5f5f5;
+  --accent-foreground: #1a1a1a;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --success: #1a7f37;
+  --success-foreground: #ffffff;
+  --warning: #8a5a00;
+  --warning-foreground: #ffffff;
+  --border: #d9d9d9;
+  --input: #d9d9d9;
+  --ring: #7c3aed;
+  --chart-1: #7c3aed;
+  --chart-2: #8b5cf6;
+  --chart-3: #595959;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #121212;
+  --foreground: #f5f5f5;
+  --card: #1e1e1e;
+  --card-foreground: #f5f5f5;
+  --popover: #1e1e1e;
+  --popover-foreground: #f5f5f5;
+  --primary: #7c3aed;
+  --primary-foreground: #ffffff;
+  --secondary: #1e1e1e;
+  --secondary-foreground: #f5f5f5;
+  --muted: #1e1e1e;
+  --muted-foreground: #a6a6a6;
+  --accent: #1e1e1e;
+  --accent-foreground: #f5f5f5;
+  --destructive: #f2b8b5;
+  --destructive-foreground: #0d1117;
+  --success: #3fb950;
+  --success-foreground: #0d1117;
+  --warning: #e6b455;
+  --warning-foreground: #0d1117;
+  --border: #3c3c3c;
+  --input: #3c3c3c;
+  --ring: #a78bfa;
+  --chart-1: #a78bfa;
+  --chart-2: #c4b5fd;
+  --chart-3: #a6a6a6;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    /* Системные шрифты: приложение работает офлайн (спека desktop-platform). */
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    line-height: 1.5;
+  }
+}
