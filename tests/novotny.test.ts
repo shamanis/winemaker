@@ -6,7 +6,7 @@ import {
 import { brixToSg } from '../src/shared/calculations/density'
 
 /**
- * Контрольные точки модели из docs/refractometer.md (B₀ = 22 °Bx):
+ * Контрольные точки модели (B₀ = 22 °Bx):
  * | R  | B     | SG_app | ABV  |
  * | 22 | 22.00 | 1.092  | 0.0  |
  * | 18 | 16.77 | 1.064  | 3.4  |

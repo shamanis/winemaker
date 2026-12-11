@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Moon, Sun } from 'lucide-react'
 import { useAppStore } from './store/app-store'
 import { useUiStore, TAB_ORDER, type ScreenTab } from './store/ui-store'
 import { useSettingsStore } from './store/settings-store'
@@ -11,6 +12,9 @@ import { SettingsScreen } from './screens/SettingsScreen'
 import { GlossaryScreen } from './screens/GlossaryScreen'
 import { HOTKEYS } from './keyboard/hotkeys'
 import { useHotkeys } from './keyboard/use-hotkeys'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 export function App(): ReactElement {
   const { t } = useTranslation()
@@ -29,7 +33,6 @@ export function App(): ReactElement {
   useEffect(() => {
     if (resolvedLanguage) setRendererLanguage(resolvedLanguage)
   }, [resolvedLanguage])
-  const tabsRef = useRef<Array<HTMLButtonElement | null>>([])
 
   useEffect(() => {
     void bootstrap()
@@ -49,96 +52,74 @@ export function App(): ReactElement {
     [HOTKEYS.help]: () => setTab('help')
   })
 
-  /** Roving tabindex: стрелки перемещают фокус по табам. */
-  const onTabKeyDown = (event: React.KeyboardEvent): void => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    const idx = TAB_ORDER.indexOf(activeTab)
-    const next =
-      event.key === 'ArrowRight'
-        ? (idx + 1) % TAB_ORDER.length
-        : (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length
-    const nextTab = TAB_ORDER[next]
-    if (nextTab) {
-      setTab(nextTab)
-      tabsRef.current[next]?.focus()
-    }
-  }
-
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>{t('app.name')}</h1>
-        <nav className="tabs" role="tablist" aria-label={t('header.ariaNav')} onKeyDown={onTabKeyDown}>
-          {TAB_ORDER.map((tab, idx) => (
-            <button
-              key={tab}
-              ref={(el) => {
-                tabsRef.current[idx] = el
-              }}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab}
-              tabIndex={activeTab === tab ? 0 : -1}
-              className={activeTab === tab ? 'tab active' : 'tab'}
-              title={`${HOTKEYS[tab]} — ${t(`tabs.${tab}`)}`}
-              onClick={() => setTab(tab)}
+    <TooltipProvider>
+      {/* Табы — вся оболочка: список в шапке, панели экранов в main.
+          Стрелки и roving tabindex даёт Tabs (спека ui-shell). */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setTab(value as ScreenTab)}
+        className="flex min-h-screen flex-col gap-0"
+      >
+        <header className="flex items-center justify-between border-b px-5 py-3">
+          <h1 className="m-0 text-lg font-semibold">{t('app.name')}</h1>
+          <TabsList className="border-none bg-transparent p-0">
+            {TAB_ORDER.map((tab) => (
+              <TabsTrigger
+                key={tab}
+                value={tab}
+                title={`${HOTKEYS[tab]} — ${t(`tabs.${tab}`)}`}
+              >
+                {t(`tabs.${tab}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={theme === 'dark' ? t('header.themeToLight') : t('header.themeToDark')}
+                  title={`${HOTKEYS.toggleTheme} — ${t('header.themeHotkey')}`}
+                  onClick={toggleTheme}
+                />
+              }
             >
-              {t(`tabs.${tab}`)}
-            </button>
-          ))}
-        </nav>
-        <button
-          type="button"
-          className="theme-toggle"
-          aria-label={theme === 'dark' ? t('header.themeToLight') : t('header.themeToDark')}
-          title={`${HOTKEYS.toggleTheme} — ${t('header.themeHotkey')}`}
-          onClick={toggleTheme}
-        >
-          {theme === 'dark' ? (
-            /* солнышко: клик переключит на светлую */
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <circle cx="12" cy="12" r="4.4" fill="currentColor" />
-              <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                <line x1="12" y1="2.2" x2="12" y2="4.6" />
-                <line x1="12" y1="19.4" x2="12" y2="21.8" />
-                <line x1="2.2" y1="12" x2="4.6" y2="12" />
-                <line x1="19.4" y1="12" x2="21.8" y2="12" />
-                <line x1="4.8" y1="4.8" x2="6.5" y2="6.5" />
-                <line x1="17.5" y1="17.5" x2="19.2" y2="19.2" />
-                <line x1="4.8" y1="19.2" x2="6.5" y2="17.5" />
-                <line x1="17.5" y1="6.5" x2="19.2" y2="4.8" />
-              </g>
-            </svg>
-          ) : (
-            /* полумесяц: клик переключит на тёмную */
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path
-                d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
-                fill="currentColor"
-              />
-            </svg>
-          )}
-        </button>
-      </header>
+              {theme === 'dark' ? <Sun /> : <Moon />}
+            </TooltipTrigger>
+            <TooltipContent>
+              {theme === 'dark' ? t('header.themeToLight') : t('header.themeToDark')}
+            </TooltipContent>
+          </Tooltip>
+        </header>
 
-      <main className="app-main">
-        {activeTab === 'batches' ? <BatchesScreen /> : null}
-        {activeTab === 'catalogs' ? <CatalogsScreen /> : null}
-        {activeTab === 'settings' ? <SettingsScreen /> : null}
-        {activeTab === 'help' ? <GlossaryScreen /> : null}
-      </main>
+        <main className="flex flex-1 flex-col overflow-y-auto px-5 py-5">
+          <TabsContent value="batches" className="w-full text-inherit">
+            <BatchesScreen />
+          </TabsContent>
+          <TabsContent value="catalogs" className="w-full text-inherit">
+            <CatalogsScreen />
+          </TabsContent>
+          <TabsContent value="settings" className="w-full text-inherit">
+            <SettingsScreen />
+          </TabsContent>
+          <TabsContent value="help" className="w-full text-inherit">
+            <GlossaryScreen />
+          </TabsContent>
+        </main>
 
-      <footer className="app-footer">
-        <span>
-          {utilityOk === null
-            ? t('footer.servicesChecking')
-            : utilityOk
-              ? t('footer.servicesOk')
-              : t('footer.servicesError')}
-        </span>
-        {appVersion ? <span>v{appVersion}</span> : null}
-      </footer>
-    </div>
+        <footer className="flex justify-between gap-4 border-t px-5 py-2 text-sm text-muted-foreground">
+          <span>
+            {utilityOk === null
+              ? t('footer.servicesChecking')
+              : utilityOk
+                ? t('footer.servicesOk')
+                : t('footer.servicesError')}
+          </span>
+          {appVersion ? <span>v{appVersion}</span> : null}
+        </footer>
+      </Tabs>
+    </TooltipProvider>
   )
 }

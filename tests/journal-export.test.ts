@@ -36,6 +36,7 @@ describe('OperationRepository', () => {
     const batch = batches.create({
       title: 'Партия для операций',
       rawMaterial: 'Виноград',
+      beverageType: 'wine-red' as const,
       startDateUtc: '2026-11-25T10:00:00.000Z',
       startParams: { gravity: { raw: { value: 22, unit: 'brix' as const, instrumentId: null } } },
       yeast: [],
@@ -80,6 +81,7 @@ describe('buildExportPayload (data-portability)', () => {
     const batch = batches.create({
       title: 'Экспорт-тест',
       rawMaterial: 'Виноград',
+      beverageType: 'wine-red' as const,
       startDateUtc: '2026-11-25T10:00:00.000Z',
       startParams: { gravity: { raw: { value: 22, unit: 'brix', instrumentId: refr.id } } },
       yeast: [],
@@ -109,8 +111,11 @@ describe('buildExportPayload (data-portability)', () => {
       '0.1.0'
     )
 
-    expect(payload.schemaVersion).toBe(1)
+    expect(payload.schemaVersion).toBe(2)
     expect(payload.batch.title).toBe('Экспорт-тест')
+    // Версия 2: у партии тип напитка и цели вместо стиля
+    expect(payload.batch.beverageType).toBe('wine-red')
+    expect('style' in payload.batch).toBe(false)
     expect(payload.measurements).toHaveLength(2)
     // Замер содержит сырое значение и след коррекции — читается без приложения
     const density = payload.measurements.find((m) => m.kind === 'density')

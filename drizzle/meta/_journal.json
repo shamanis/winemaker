@@ -43,6 +43,13 @@
       "when": 1795689907764,
       "tag": "0005_yeast_link_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796727118438,
+      "tag": "0006_yeast_reference_and_guidance",
+      "breakpoints": true
     }
   ]
 }

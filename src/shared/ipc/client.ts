@@ -18,7 +18,9 @@ import {
   type OperationInput,
   type StrainDto,
   type StrainInput,
-  type YeastInput
+  type AdditionRowPatch,
+  type YeastInput,
+  type YeastRowPatch
 } from './contracts'
 import {
   eventContracts,
@@ -120,7 +122,17 @@ export function createApiClient(transport: WinemakerTransport) {
         (await invokeChannel(transport, 'batchesGet', { id })).full,
       update: async (
         id: string,
-        patch: Partial<Pick<BatchCreateInput, 'title' | 'rawMaterial' | 'style' | 'volumeLiters'>>
+        patch: Partial<
+          Pick<
+            BatchCreateInput,
+            | 'title'
+            | 'rawMaterial'
+            | 'volumeLiters'
+            | 'beverageType'
+            | 'targetAbvPct'
+            | 'sweetnessProfile'
+          >
+        >
       ): Promise<BatchFullDto | null> =>
         (await invokeChannel(transport, 'batchesUpdate', { id, patch })).full,
       updateStatus: async (
@@ -182,6 +194,31 @@ export function createApiClient(transport: WinemakerTransport) {
       (await invokeChannel(transport, 'batchesSetYeast', { batchId, yeast })).full,
     setAdditions: async (batchId: string, additions: AdditionInput[]): Promise<BatchFullDto | null> =>
       (await invokeChannel(transport, 'batchesSetAdditions', { batchId, additions })).full,
+
+    /* Построчные правки дрожжей и добавок (design D13) */
+    addYeastRow: async (batchId: string, yeast: YeastInput): Promise<BatchFullDto | null> =>
+      (await invokeChannel(transport, 'batchesAddYeast', { batchId, yeast })).full,
+    updateYeastRow: async (
+      rowId: string,
+      patch: YeastRowPatch
+    ): Promise<BatchFullDto | null> =>
+      (await invokeChannel(transport, 'batchesUpdateYeast', { rowId, patch })).full,
+    deleteYeastRow: async (rowId: string): Promise<void> => {
+      await invokeChannel(transport, 'batchesDeleteYeast', { rowId })
+    },
+    addAdditionRow: async (
+      batchId: string,
+      addition: AdditionInput
+    ): Promise<BatchFullDto | null> =>
+      (await invokeChannel(transport, 'batchesAddAddition', { batchId, addition })).full,
+    updateAdditionRow: async (
+      rowId: string,
+      patch: AdditionRowPatch
+    ): Promise<BatchFullDto | null> =>
+      (await invokeChannel(transport, 'batchesUpdateAddition', { rowId, patch })).full,
+    deleteAdditionRow: async (rowId: string): Promise<void> => {
+      await invokeChannel(transport, 'batchesDeleteAddition', { rowId })
+    },
 
     backupCompleted: (cb: EventListener<'backup:completed'>): (() => void) =>
       onEvent(transport, 'backup:completed', cb)

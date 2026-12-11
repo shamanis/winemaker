@@ -49,6 +49,7 @@ describe('справочники (repositories)', () => {
 
     const strain = repo.create({
       name: 'Lalvin EC-1118',
+      beverageType: 'wine-red' as const,
       producer: 'Lallemand',
       tempMinC: 10,
       tempMaxC: 30,

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
-  apparentAttenuation,
+  currentAbv,
+  dryBase,
+  fermentationDegree,
   forecastCompletion,
   formatAbv,
   formatDensity,
   hallAbv,
   MIN_POINTS,
-  residualSugar
+  potentialAbv,
+  residualSugar,
+  sweetnessCategory
 } from '../src/shared/calculations/analysis'
 import { brixToSg } from '../src/shared/calculations/density'
 import { invertBrixToSg } from '../src/shared/calculations/correction'
@@ -14,7 +18,7 @@ import { createI18n, type TranslateFn } from '../src/shared/i18n/create-i18n'
 
 const ruT: TranslateFn = createI18n('ru').t
 const enT: TranslateFn = createI18n('en').t
-describe('hallAbv (формула Hall из vision)', () => {
+describe('hallAbv (формула Hall, спека fermentation-calculations)', () => {
   it('контрольный пример OG=1.092, FG=0.998', () => {
     const expected =
       ((76.08 * (1.092 - 0.998)) / (1.775 - 1.092)) * (0.998 / 0.794)
@@ -28,25 +32,65 @@ describe('hallAbv (формула Hall из vision)', () => {
   })
 })
 
-describe('сбраживание и остаточный сахар', () => {
-  it('видимая степень сбраживания', () => {
-    expect(apparentAttenuation(1.092, 1.0)).toBeCloseTo(
-      ((1.092 - 1.0) / 0.092) * 100,
-      10
-    )
+describe('степень сбраживания и остаточный сахар (design D9 — линейная база, D19 — по сахару)', () => {
+  it('в начале брожения — 0 %', () => {
+    // OG 1,095: стартовый сахар 257,4 г/л
+    expect(fermentationDegree(1.095, 1.095, 0)).toBe(0)
   })
 
-  it('остаточный сахар: Баллинг RE × FG × 10', () => {
-    const og = 1.092
-    const fg = 1.01
-    const rs = residualSugar(og, fg)
-    expect(rs).toBeGreaterThan(0)
-    // Полусухое вино ~ 5–40 г/л в разумном диапазоне
-    expect(rs).toBeLessThan(100)
+  it('в середине брожения — доля выбродившего сахара', () => {
+    // FG 1,0125 → крепость 11,77 % об., сахар 44,9 г/л: (257,4 − 44,9) / 257,4
+    const abv = hallAbv(1.095, 1.0125)
+    expect(fermentationDegree(1.095, 1.0125, abv)).toBeCloseTo(82.6, 0)
+    // стартовый сахар 257,4 г/л, текущий 100 г/л → 61 %
+    expect(fermentationDegree(1.095, 0.996 + 100 / 2600, 8)).toBeCloseTo(61.15, 2)
+  })
+
+  it('100 % — ровно при сахаре 0, выше не растёт', () => {
+    expect(fermentationDegree(1.095, 0.99, 12)).toBe(100)
+    expect(fermentationDegree(1.095, 0.985, 12)).toBe(100)
+  })
+
+  it('сухой сидр с плотностью ниже 1,000 — 100 %, а не «111 %» (отчёт 2026-12-08)', () => {
+    // OG 14,56 °Bx, рефрактометр 4 °Bx → SG 0,9934 по Новотному, крепость 8,17 % об.
+    expect(fermentationDegree(1.059237, 0.993364, 8.17)).toBe(100)
+  })
+
+  it('OG не выше сухой базы — степени нет', () => {
+    expect(fermentationDegree(0.996, 0.996, 0)).toBeNull()
+    expect(fermentationDegree(0.99, 0.99, 0)).toBeNull()
+  })
+
+  it('контрольные точки: 26,0 / 31,2 / 3,9 / 0 г/л', () => {
+    expect(residualSugar(1.004, 13)).toBeCloseTo(26.0, 1)
+    expect(residualSugar(1.004, 15)).toBeCloseTo(31.2, 1)
+    expect(residualSugar(0.9955, 13)).toBeCloseTo(3.9, 1)
+    expect(residualSugar(0.99, 12)).toBe(0)
+  })
+
+  it('нет скачка по обе стороны 13 % об. (отвергнутая ступенчатая база давала +5,2)', () => {
+    expect(residualSugar(0.996, 12.9)).toBeCloseTo(4.94, 1)
+    expect(residualSugar(0.996, 13.1)).toBeCloseTo(5.46, 1)
+  })
+
+  it('траектория OG 1,095: полусладкое с FG 1,0125, полусухое с 1,0005, сухое с 0,9940', () => {
+    const og = 1.095
+    const category = (fg: number): string =>
+      sweetnessCategory(residualSugar(fg, hallAbv(og, fg)))
+    expect(category(1.0125)).toBe('semi-sweet')
+    expect(category(1.0005)).toBe('semi-dry')
+    expect(category(0.994)).toBe('dry')
+  })
+
+  it('база: 0,996 до 11 % об., ниже — минус 0,001 на каждый 1 % об.', () => {
+    expect(dryBase(11)).toBe(0.996)
+    expect(dryBase(12)).toBeCloseTo(0.995, 10)
+    expect(dryBase(15)).toBeCloseTo(0.992, 10)
+    expect(dryBase(18)).toBeCloseTo(0.989, 10)
   })
 })
 
-describe('forecastCompletion (прогноз-диапазон, спека 6.3.6)', () => {
+describe('forecastCompletion (прогноз-диапазон, спека fermentation-calculations)', () => {
   const day = (n: number, hh = 12): string =>
     `2026-11-2${n}T${hh}:00:00.000Z`
 
@@ -124,5 +168,44 @@ describe('форматтеры (6.3.1, 6.3.2; единицы — локализ�
     const asSg = formatDensity(1.0959, 'sg')
     expect(asSg).toBe('1.0959 SG (22.9 °Bx)')
     expect(formatDensity(null, 'sg')).toBe('—')
+  })
+})
+
+describe('текущая крепость и потенциал (design D8)', () => {
+  const ogSg = brixToSg(22)
+
+  it('рефрактометр — модель Новотного (число карточки: 13,3 % об.)', () => {
+    const abv = currentAbv(ogSg, 22, {
+      rawValue: 5,
+      correctedSg: brixToSg(5),
+      wcf: 1,
+      isRefractometer: true
+    })
+    expect(abv).toBeCloseTo(13.3, 1)
+  })
+
+  it('ареометр — Hall по паре OG–FG', () => {
+    const abv = currentAbv(ogSg, 22, {
+      rawValue: 5,
+      correctedSg: 1.01,
+      wcf: null,
+      isRefractometer: false
+    })
+    expect(abv).toBeCloseTo(hallAbv(ogSg, 1.01), 10)
+  })
+
+  it('без замера плотности — null', () => {
+    expect(currentAbv(ogSg, 22, null)).toBeNull()
+    expect(currentAbv(null, null, {
+      rawValue: 1,
+      correctedSg: 1,
+      wcf: null,
+      isRefractometer: false
+    })).toBeNull()
+  })
+
+  it('потенциал: 24,5 °Bx (1,1034 SG) — 14,9 % об.', () => {
+    expect(brixToSg(24.5)).toBeCloseTo(1.1034, 3)
+    expect(potentialAbv(brixToSg(24.5))).toBeCloseTo(14.9, 1)
   })
 })

@@ -56,7 +56,7 @@ export class InstrumentRepository {
   }
 
   /**
-   * Одноразовая калибровка по паре «рефрактометр — ареометр» (спека 2.6):
+   * Одноразовая калибровка по паре «рефрактометр — ареометр» (спека measurement-correction):
    * вычисляет персональный WCF и фиксирует пару в карточке прибора.
    */
   calibrate(
@@ -102,15 +102,29 @@ export class YeastStrainRepository {
     return this.db.select().from(yeastStrains).where(eq(yeastStrains.id, id)).get()
   }
 
-  create(data: Omit<NewYeastStrainRow, 'id' | 'createdAtUtc' | 'updatedAtUtc'>): YeastStrainRow {
+  /** Создаёт свою запись; встроенные наполняет seeder по файлу данных (design D6). */
+  create(
+    data: Omit<NewYeastStrainRow, 'id' | 'createdAtUtc' | 'updatedAtUtc' | 'isBuiltin'>
+  ): YeastStrainRow {
     const now = nowUtcIso()
-    const row: NewYeastStrainRow = { id: randomUUID(), createdAtUtc: now, updatedAtUtc: now, ...data }
+    const row: NewYeastStrainRow = {
+      id: randomUUID(),
+      createdAtUtc: now,
+      updatedAtUtc: now,
+      ...data,
+      isBuiltin: 0
+    }
     this.db.insert(yeastStrains).values(row).run()
     this.markDirty()
     return row as YeastStrainRow
   }
 
   update(id: string, patch: Partial<Omit<NewYeastStrainRow, 'id' | 'createdAtUtc'>>): YeastStrainRow | undefined {
+    const existing = this.get(id)
+    if (!existing) return undefined
+    if (existing.isBuiltin === 1) {
+      throw new AppError('errors.strainBuiltinLocked')
+    }
     const updated = this.db
       .update(yeastStrains)
       .set({ ...patch, updatedAtUtc: nowUtcIso() })
@@ -122,6 +136,10 @@ export class YeastStrainRepository {
   }
 
   delete(id: string): void {
+    const existing = this.get(id)
+    if (existing?.isBuiltin === 1) {
+      throw new AppError('errors.strainBuiltinLocked')
+    }
     this.db.delete(yeastStrains).where(eq(yeastStrains.id, id)).run()
     this.markDirty()
   }

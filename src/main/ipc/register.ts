@@ -137,18 +137,26 @@ export function registerIpcHandlers(ctx: IpcContext): void {
     return { item: instrument }
   })
 
-  /* Справочник штаммов */
-  handleChannel<{}, { items: YeastStrainRow[] }>(
+  /* Справочник штаммов: isBuiltin из БД (0|1) отдаётся булевым значением */
+  type StrainDtoRow = Omit<YeastStrainRow, 'isBuiltin'> & { isBuiltin: boolean }
+  const strainToDto = (row: YeastStrainRow): StrainDtoRow => ({
+    ...row,
+    isBuiltin: row.isBuiltin === 1
+  })
+  handleChannel<{}, { items: StrainDtoRow[] }>(
     channels.strainsList,
-    () => ({ items: ctx.strains.list() })
+    () => ({ items: ctx.strains.list().map(strainToDto) })
   )
-  handleChannel<Parameters<YeastStrainRepository['create']>[0], { item: YeastStrainRow }>(
+  handleChannel<Parameters<YeastStrainRepository['create']>[0], { item: StrainDtoRow }>(
     channels.strainsCreate,
-    (input) => ({ item: ctx.strains.create(input) })
+    (input) => ({ item: strainToDto(ctx.strains.create(input)) })
   )
-  handleChannel<{ id: string; patch: Partial<Parameters<YeastStrainRepository['update']>[1]> }, { item: YeastStrainRow | null }>(
+  handleChannel<{ id: string; patch: Partial<Parameters<YeastStrainRepository['update']>[1]> }, { item: StrainDtoRow | null }>(
     channels.strainsUpdate,
-    ({ id, patch }) => ({ item: ctx.strains.update(id, patch) ?? null })
+    ({ id, patch }) => {
+      const updated = ctx.strains.update(id, patch)
+      return { item: updated ? strainToDto(updated) : null }
+    }
   )
   handleChannel<{ id: string }, { ok: boolean }>(channels.strainsDelete, ({ id }) => {
     ctx.strains.delete(id)
@@ -195,6 +203,36 @@ export function registerIpcHandlers(ctx: IpcContext): void {
     { full: BatchFull | null }
   >(channels.batchesSetAdditions, ({ batchId, additions }) => ({
     full: ctx.batches.setAdditions(batchId, additions) ?? null
+  }))
+  handleChannel<
+    { batchId: string; yeast: Parameters<BatchRepository['addYeastRow']>[1] },
+    { full: BatchFull | null }
+  >(channels.batchesAddYeast, ({ batchId, yeast }) => ({
+    full: ctx.batches.addYeastRow(batchId, yeast) ?? null
+  }))
+  handleChannel<
+    { rowId: string; patch: Parameters<BatchRepository['updateYeastRow']>[1] },
+    { full: BatchFull | null }
+  >(channels.batchesUpdateYeast, ({ rowId, patch }) => ({
+    full: ctx.batches.updateYeastRow(rowId, patch) ?? null
+  }))
+  handleChannel<{ rowId: string }, { ok: boolean }>(channels.batchesDeleteYeast, ({ rowId }) => ({
+    ok: ctx.batches.deleteYeastRow(rowId)
+  }))
+  handleChannel<
+    { batchId: string; addition: Parameters<BatchRepository['addAdditionRow']>[1] },
+    { full: BatchFull | null }
+  >(channels.batchesAddAddition, ({ batchId, addition }) => ({
+    full: ctx.batches.addAdditionRow(batchId, addition) ?? null
+  }))
+  handleChannel<
+    { rowId: string; patch: Parameters<BatchRepository['updateAdditionRow']>[1] },
+    { full: BatchFull | null }
+  >(channels.batchesUpdateAddition, ({ rowId, patch }) => ({
+    full: ctx.batches.updateAdditionRow(rowId, patch) ?? null
+  }))
+  handleChannel<{ rowId: string }, { ok: boolean }>(channels.batchesDeleteAddition, ({ rowId }) => ({
+    ok: ctx.batches.deleteAdditionRow(rowId)
   }))
   handleChannel<{ id: string }, { ok: boolean }>(channels.batchesDelete, ({ id }) => {
     ctx.batches.delete(id)

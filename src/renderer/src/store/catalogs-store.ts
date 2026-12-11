@@ -12,7 +12,7 @@ interface CatalogsStoreState {
   createInstrument(input: InstrumentInput): Promise<InstrumentDto>
   updateInstrument(id: string, patch: Partial<InstrumentInput>): Promise<void>
   deleteInstrument(id: string): Promise<void>
-  /** Калибровка по паре «рефрактометр — ареометр» (спека 2.6). */
+  /** Калибровка по паре «рефрактометр — ареометр» (спека measurement-correction). */
   calibrate(id: string, refrBrix: number, hydrometerBx: number): Promise<void>
   createStrain(input: StrainInput): Promise<StrainDto>
   updateStrain(id: string, patch: Partial<StrainInput>): Promise<void>

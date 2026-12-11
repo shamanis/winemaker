@@ -16,7 +16,9 @@ export const GLOSSARY_ORDER: string[] = [
   'abv',
   'ph',
   'tcal',
-  'ferment'
+  'ferment',
+  'alcoholTolerance',
+  'sweetnessProfile'
 ]
 
 export const FORMULA_IDS: string[] = [
@@ -26,5 +28,8 @@ export const FORMULA_IDS: string[] = [
   'novotny',
   'terrill',
   'linear',
-  'hall'
+  'hall',
+  'residualSugar',
+  'fermentationDegree',
+  'potentialAbv'
 ]

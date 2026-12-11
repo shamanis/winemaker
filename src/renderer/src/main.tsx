@@ -6,8 +6,8 @@ import { i18n, setRendererLanguage } from './i18n'
 import { useSettingsStore } from './store/settings-store'
 import { api } from './api'
 import { resolveLanguage, type Language } from '@shared/i18n/resolve-language'
-import './styles/themes.css'
-import './styles/base.css'
+// Токены и базовый слой (change move-to-shadcn) — единственная таблица стилей.
+import './styles/globals.css'
 
 const container = document.getElementById('root')
 if (!container) {
