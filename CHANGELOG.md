@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-11
+
 ### Added
 
 - Built-in yeast reference: 60 popular strains for wine, cider and mead with the manufacturer's temperature ranges and alcohol tolerance. Built-in entries are read-only; your own strains stay editable and are never merged with built-in ones. The list lives in a data file that can be extended by a pull request — an automated check validates every record (see CONTRIBUTING.md). On app update, added or corrected built-in entries are applied by id.
